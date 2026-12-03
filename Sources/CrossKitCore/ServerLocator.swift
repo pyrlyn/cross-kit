@@ -5,6 +5,8 @@ public struct ServerLocator: Sendable {
     public var home: URL
     public var pathEnvironment: String
     public var miseDataDirectory: URL
+    // Injectable for deterministic fake-home tests; production discovery keeps both defaults.
+    var systemBinDirectories = [URL(fileURLWithPath: "/opt/homebrew/bin"), URL(fileURLWithPath: "/usr/local/bin")]
 
     public init(home: URL = SharedPaths.realHomeDirectory,
                 pathEnvironment: String = ProcessInfo.processInfo.environment["PATH"] ?? "",
@@ -61,10 +63,7 @@ public struct ServerLocator: Sendable {
         // 3. Well-known bin directories.
         var dirs: [URL] = [
             home.appendingPathComponent(".cargo/bin"),
-            URL(fileURLWithPath: "/opt/homebrew/bin"),
-            URL(fileURLWithPath: "/usr/local/bin"),
-            home.appendingPathComponent(".local/bin"),
-        ]
+        ] + systemBinDirectories + [home.appendingPathComponent(".local/bin")]
         for candidate in sortedChildren(of: home.appendingPathComponent(".sdkman/candidates")) {
             dirs.append(candidate.appendingPathComponent("current/bin"))
         }
@@ -105,8 +104,8 @@ public struct ServerLocator: Sendable {
                 for found in findExecutables(named: name, in: version, maxDepth: 3) { add(found) }
             }
         }
-        var dirs: [URL] = [home.appendingPathComponent(".cargo/bin"), URL(fileURLWithPath: "/opt/homebrew/bin"),
-                           URL(fileURLWithPath: "/usr/local/bin"), home.appendingPathComponent(".local/bin")]
+        var dirs: [URL] = [home.appendingPathComponent(".cargo/bin")] + systemBinDirectories
+            + [home.appendingPathComponent(".local/bin")]
         for candidate in sortedChildren(of: home.appendingPathComponent(".sdkman/candidates")) {
             dirs.append(candidate.appendingPathComponent("current/bin"))
         }

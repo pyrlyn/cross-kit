@@ -124,7 +124,8 @@ final class SettingsAndLocatorTests: XCTestCase {
         try makeExec(".local/share/mise/installs/zls/0.17.0/zls")
         try makeExec(".local/share/mise/installs/github-fwcd-kotlin-language-server/1.3.13/bin/kotlin-language-server")
         try makeExec(".local/share/mise/installs/github-fwcd-kotlin-language-server/1.3.13/bin/kotlin-language-server.bat")
-        let locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent(".local/share/mise"))
+        var locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent(".local/share/mise"))
+        locator.systemBinDirectories = []
         XCTAssertTrue(locator.detect(.rust)!.path.contains("1.99.1"))
         XCTAssertTrue(locator.detect(.zig)!.path.hasSuffix("zls/0.17.0/zls"))
         XCTAssertTrue(locator.detect(.kotlin)!.path.hasSuffix("bin/kotlin-language-server"))
