@@ -352,20 +352,61 @@ public final class DebugService: @unchecked Sendable {
     }
 
     func writeJDBScript(jdb: String, address: String, breakpoint: String, plan: LaunchPlan, directory: URL) throws -> URL {
-        // jdb reads .jdbrc from the current directory on start.
-        try "\(breakpoint)\nrun\n".write(to: directory.appendingPathComponent(".jdbrc"), atomically: true, encoding: .utf8)
+        // .jdbrc runs before the asynchronous VMStart event has necessarily initialized jdb's
+        // suspended thread. Setting a deferred breakpoint is safe; `run` here can be lost.
+        try "\(breakpoint)\n".write(to: directory.appendingPathComponent(".jdbrc"), atomically: true, encoding: .utf8)
+        let startup = directory.appendingPathComponent("jdb-startup.expect")
+        try Self.jdbStartupHandshake.write(to: startup, atomically: true, encoding: .utf8)
         let sources = Self.jvmSourcePath(plan: plan)
         let script = directory.appendingPathComponent("CrossKit Debug.command")
         try """
         #!/bin/sh
         # CrossKit: \(Self.commentLine(plan.title))
-        cd \(Self.shellQuote(directory.path))
+        cd \(Self.shellQuote(directory.path)) || exit 1
+        if [ -x /usr/bin/expect ]; then
+            exec /usr/bin/expect -f \(Self.shellQuote(startup.path)) \(Self.shellQuote(jdb)) -sourcepath \(Self.shellQuote(sources)) -attach \(address)
+        fi
+        echo 'CrossKit: type cont once the suspended debugger prompt appears.'
         exec \(Self.shellQuote(jdb)) -sourcepath \(Self.shellQuote(sources)) -attach \(address)
 
         """.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         return script
     }
+
+    /// The system-provided expect program keeps the real jdb terminal interactive after startup.
+    /// Resume only after the VM start event, breakpoint registration, and a suspended-thread
+    /// prompt have all been observed. On an unfamiliar debugger transcript, leave it interactive.
+    static let jdbStartupHandshake = #"""
+    set timeout 30
+    spawn -noecho {*}$argv
+    set vm_started 0
+    set breakpoint_registered 0
+    expect {
+        -exact "VM Started:" {
+            set vm_started 1
+            exp_continue -continue_timer
+        }
+        -re {(Deferring breakpoint|Set breakpoint)} {
+            set breakpoint_registered 1
+            exp_continue -continue_timer
+        }
+        -re {(?m)^[^\r\n]+\[[0-9]+\] $} {
+            if {$vm_started && $breakpoint_registered} {
+                send_user "\nCrossKit: JVM startup ready; continuing to breakpoint.\n"
+                send -- "cont\r"
+            } else {
+                exp_continue -continue_timer
+            }
+        }
+        timeout { send_user "\nCrossKit: startup prompt not observed; type cont when ready.\n" }
+        eof { exit 1 }
+    }
+    interact
+    set result [wait]
+    exit [lindex $result 3]
+
+    """#
 
     // MARK: Helpers
 
