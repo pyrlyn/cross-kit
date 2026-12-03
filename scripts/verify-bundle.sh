@@ -9,7 +9,12 @@ kit="$appex/Contents/Frameworks/XcodeKit.framework"
 
 for executable in "$app/Contents/MacOS/CrossKit" "$appex/Contents/MacOS/CrossKitExtension" "$core/CrossKitCore" "$kit/XcodeKit"; do
   [[ -f "$executable" ]]
-  /usr/bin/lipo -verify_arch arm64 x86_64 "$executable"
+  # -verify_arch has differing argument parsing across Xcode versions.
+  architectures="$(/usr/bin/lipo "$executable" -archs)"
+  if [[ " $architectures " != *" arm64 "* || " $architectures " != *" x86_64 "* ]]; then
+    echo "Expected arm64 and x86_64 in $executable; found: $architectures" >&2
+    exit 1
+  fi
 done
 
 for bundle in "$core" "$kit" "$appex" "$app"; do
