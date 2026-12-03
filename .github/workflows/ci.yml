@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crosskit-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Test
+        run: scripts/test.sh -parallel-testing-enabled NO
+      - name: Build universal Release
+        run: |
+          xcodebuild -project CrossKit.xcodeproj -scheme CrossKit -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/CrossKitBuild" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build
+      - name: Verify built bundle
+        run: |
+          app="$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
+          scripts/verify-bundle.sh "$app"
+      # Do not expose organization signing credentials to pull-request code.
+      # A main push or manual run on main signs the actual tested build.
+      - name: Developer ID sign
+        if: github.repository == 'pyrlyn/cross-kit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: scripts/ci-sign-bundle.sh "$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
+      - name: Package signed app
+        if: github.repository == 'pyrlyn/cross-kit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          zip="CrossKit-macos-universal-$GITHUB_SHA.zip"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app" "$RUNNER_TEMP/dist/$zip"
+          cd "$RUNNER_TEMP/dist"
+          shasum -a 256 "$zip" > "$zip.sha256"
+      - name: Upload signed build
+        if: github.repository == 'pyrlyn/cross-kit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CrossKit-macos-universal-${{ github.sha }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+          retention-days: 14

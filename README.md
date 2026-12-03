@@ -53,6 +53,23 @@ scripts/test.sh                         # unit + end-to-end tests
 CROSSKIT_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" xcodebuild … build
 ```
 
+### CI builds
+
+GitHub Actions builds and tests CrossKit on macOS for each pull request, then creates a universal
+(Apple Silicon and Intel) Release app. Pull requests run only ad-hoc signing; signing secrets
+are never provided to the PR job's steps.
+
+On each push to `main` (or manual CI run on `main`), the verified build is signed inside-out
+using the organization’s existing `MACOS_CERTIFICATE` (base64 PKCS#12) and
+`MACOS_CERTIFICATE_PWD` secrets. CI requires a valid Developer ID Application certificate;
+missing credentials or signature verification failures fail the job. Download the signed
+`CrossKit-macos-universal-<commit>` artifact from that successful Actions run. It contains
+a ZIP preserving the app bundle and a SHA-256 checksum; extract the ZIP before installation.
+
+These are signed CI artifacts, not published GitHub releases or notarized installers. Gatekeeper
+acceptance and Xcode extension activation require separate real-machine testing; App Store Connect
+notarization is not configured by this workflow.
+
 ## Enable in Xcode
 
 1. Copy `build/DerivedData/Build/Products/Release/CrossKit.app` to `/Applications` and open it once. A menu bar icon appears.
