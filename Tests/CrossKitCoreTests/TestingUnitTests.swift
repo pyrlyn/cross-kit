@@ -270,7 +270,8 @@ final class TestRunnerResolverTests: XCTestCase {
     }
 
     var resolver: TestRunnerResolver {
-        let locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise"))
+        var locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise"))
+        locator.systemBinDirectories = []
         return TestRunnerResolver(settings: settings, toolchain: TestToolchain(locator: locator))
     }
 

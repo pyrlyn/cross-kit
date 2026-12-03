@@ -23,6 +23,16 @@ jobs:
           persist-credentials: false
       - name: Xcode version
         run: xcodebuild -version
+      - name: Prepare hosted test toolchain
+        run: |
+          # Use the project's preferred JDK rather than the image's changing default.
+          java_home="$(/usr/libexec/java_home -v 21)"
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+          "$java_home/bin/java" -version
+          # The hosted rustup shim alone is not a usable language server.
+          rustup component add rust-analyzer
+          rustup run "$(rustup show active-toolchain | awk '{print $1}')" rust-analyzer --version
       - name: Test
         run: scripts/test.sh -parallel-testing-enabled NO
       - name: Build universal Release

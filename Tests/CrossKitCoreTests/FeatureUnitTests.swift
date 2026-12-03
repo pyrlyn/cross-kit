@@ -34,7 +34,11 @@ final class KotlinTargetTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
 
-    var locator: ServerLocator { ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise")) }
+    var locator: ServerLocator {
+        var locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise"))
+        locator.systemBinDirectories = []
+        return locator
+    }
     var planner: LaunchPlanner {
         LaunchPlanner(settings: settings, resolver: TestRunnerResolver(settings: settings, toolchain: TestToolchain(locator: locator)),
                       debuggers: DebuggerLocator(locator: locator, developerDirectory: home.appendingPathComponent("Developer").path),

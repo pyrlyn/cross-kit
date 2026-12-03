@@ -34,7 +34,11 @@ final class DebugUnitTests: XCTestCase {
         return url
     }
 
-    var locator: ServerLocator { ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise")) }
+    var locator: ServerLocator {
+        var locator = ServerLocator(home: home, pathEnvironment: "", miseDataDirectory: home.appendingPathComponent("mise"))
+        locator.systemBinDirectories = []
+        return locator
+    }
     var debuggers: DebuggerLocator { DebuggerLocator(locator: locator, developerDirectory: home.appendingPathComponent("Developer").path) }
     var planner: LaunchPlanner {
         LaunchPlanner(settings: settings, resolver: TestRunnerResolver(settings: settings, toolchain: TestToolchain(locator: locator)),
