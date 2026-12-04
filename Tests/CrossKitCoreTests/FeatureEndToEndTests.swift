@@ -406,30 +406,34 @@ final class FeatureEndToEndTests: XCTestCase {
             guard let i = annotated.firstIndex(where: { $0.contains(code) && !$0.contains("[CrossKit]") }), i > 0 else { return nil }
             return annotated[i - 1].contains("// [CrossKit] ◆") ? annotated[i - 1] : nil
         }
+        func snapshotChecks() -> [(Bool, String)] {
+            let addLens = lens(above: "fn add("), mainLens = lens(above: "fn main("), testLens = lens(above: "#[test]")
+            let lensCount = annotated.filter { $0.contains("[CrossKit] ◆") }.count
+            let total = line(after: "    let total = add(1, 2);")
+            let label = line(after: "    let label: i32 = \"no\";")
+            return [
+                (addLens?.contains(" reference") == true, addLens ?? "no lens above add"),
+                (mainLens?.contains("▶ Run · ⚙ Debug") == true, mainLens ?? "no lens above main"),
+                (testLens?.contains("▶ Run Test · ⚙ Debug Test") == true, testLens ?? "no lens above adds"),
+                (lensCount == 3, "expected one lens line per declaration, found \(lensCount)"),
+                (total?.contains("  // [CrossKit] » total: i32, a: 1, b: 2") == true, total ?? "missing total line"),
+                (label?.contains("  // [CrossKit] ✖ error: ") == true, label ?? "missing label line"),
+            ]
+        }
         for attempt in 0..<20 {
             let outcome = try await engine.run(.refreshInlineAnnotations, buffer: EditorBuffer(lines: annotated, selection: .caret(0, 0),
                                                                                                contentUTI: "", filePath: h.file("src/main.rs").path),
                                                transport: h.transport)
             annotated = EditorCommandEngine.apply(outcome.operations, to: annotated).lines
-            // Wait for the *full* expected snapshot; the assertions below remain unchanged.
-            if lens(above: "fn add(")?.contains(" reference") == true,
-               lens(above: "fn main(")?.contains("▶ Run · ⚙ Debug") == true,
-               lens(above: "#[test]")?.contains("▶ Run Test · ⚙ Debug Test") == true,
-               annotated.filter({ $0.contains("[CrossKit] ◆") }).count == 3,
-               line(after: "    let total = add(1, 2);")?.contains("  // [CrossKit] » total: i32, a: 1, b: 2") == true,
-               line(after: "    let label: i32 = \"no\";")?.contains("  // [CrossKit] ✖ error: ") == true { break }
+            // Wait for the *full* expected snapshot, then check the same conditions below.
+            if snapshotChecks().allSatisfy({ $0.0 }) { break }
             print("[e2e-features] inline attempt \(attempt):\n\(annotated.joined())\n\(outcome.message ?? "")")
             try await Task.sleep(nanoseconds: 3_000_000_000)
         }
         print("[e2e-features] inline annotations:\n\(annotated.joined())")
-        XCTAssertTrue(lens(above: "fn add(")?.contains(" reference") == true, lens(above: "fn add(") ?? "no lens above add")
-        XCTAssertTrue(lens(above: "fn main(")?.contains("▶ Run · ⚙ Debug") == true, lens(above: "fn main(") ?? "no lens above main")
-        XCTAssertTrue(lens(above: "#[test]")?.contains("▶ Run Test · ⚙ Debug Test") == true, lens(above: "#[test]") ?? "no lens above adds")
-        XCTAssertEqual(annotated.filter { $0.contains("[CrossKit] ◆") }.count, 3, "one lens line per declaration")
-        XCTAssertTrue(line(after: "    let total = add(1, 2);")?.contains("  // [CrossKit] » total: i32, a: 1, b: 2") == true,
-                      line(after: "    let total") ?? "")
-        XCTAssertTrue(line(after: "    let label: i32 = \"no\";")?.contains("  // [CrossKit] ✖ error: ") == true,
-                      line(after: "    let label") ?? "")
+        for (satisfied, message) in snapshotChecks() {
+            XCTAssertTrue(satisfied, message)
+        }
 
         // Refreshing again is stable, and Clear Inline Annotations restores the original text.
         let again = try await engine.run(.refreshInlineAnnotations, buffer: EditorBuffer(lines: annotated, selection: .caret(0, 0), contentUTI: "",
