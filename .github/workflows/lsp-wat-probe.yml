@@ -1,0 +1,44 @@
+name: LSP WAT artifact probe
+
+on:
+  pull_request:
+    paths:
+      - 'Sources/CrossKitCore/WATArtifactStaging.swift'
+      - 'Sources/CrossKitCore/LanguageServerCatalog.swift'
+      - 'Tests/CrossKitCoreTests/WATArtifactStagingTests.swift'
+      - 'scripts/probe-wat-artifact.py'
+      - '.github/workflows/lsp-wat-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch exact pinned public WAT asset into runner scratch
+        run: python3 -B scripts/probe-wat-artifact.py --output "$RUNNER_TEMP/wat-pinned.zip"
+      - name: Stage verified bytes with focused Core tests (never execute)
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/crosskit-wat-probe"
+          mkdir -p "$package/Sources" "$package/Tests"
+          cp -R Sources/CrossKitCore "$package/Sources/"
+          cp Tests/CrossKitCoreTests/WATArtifactStagingTests.swift "$package/Tests/"
+          cat > "$package/Package.swift" <<'SWIFT'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "CrossKitWATProbe", platforms: [.macOS(.v14)],
+              targets: [.target(name: "CrossKitCore", path: "Sources/CrossKitCore"),
+                        .testTarget(name: "CrossKitWATProbeTests", dependencies: ["CrossKitCore"], path: "Tests")])
+          SWIFT
+          cd "$package"
+          CROSSKIT_WAT_PROBE_ARTIFACT="$RUNNER_TEMP/wat-pinned.zip" swift test --jobs 2 --filter WATArtifactStagingTests | tee "$RUNNER_TEMP/wat-probe.log"
+          # A skipped environment-specific test cannot count as success.
+          grep -F "Verified WAT v0.12.0" "$RUNNER_TEMP/wat-probe.log"
