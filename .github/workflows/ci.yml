@@ -61,6 +61,9 @@ jobs:
         run: |
           app="$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
           scripts/verify-bundle.sh "$app"
+      - name: Test real PlugInKit registry (disposable PR runner, no host launch)
+        if: github.event_name == 'pull_request'
+        run: scripts/test-pluginkit-hosted.sh
       # Do not expose organization signing credentials to pull-request code.
       # A main push or manual run on main signs the actual tested build.
       - name: Developer ID sign
