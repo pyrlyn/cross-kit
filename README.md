@@ -66,9 +66,26 @@ missing credentials or signature verification failures fail the job. Download th
 `CrossKit-macos-universal-<commit>` artifact from that successful Actions run. It contains
 a ZIP preserving the app bundle and a SHA-256 checksum; extract the ZIP before installation.
 
-These are signed CI artifacts, not published GitHub releases or notarized installers. Gatekeeper
-acceptance and Xcode extension activation require separate real-machine testing; App Store Connect
-notarization is not configured by this workflow.
+These signed CI artifacts are separate from stable releases. They are not notarized installers.
+Gatekeeper acceptance and Xcode extension activation require separate real-machine testing;
+App Store Connect notarization is not configured by this workflow.
+
+### Stable releases
+
+Download the latest released universal ZIP and its SHA-256 checksum from
+[GitHub Releases](https://github.com/pyrlyn/cross-kit/releases/latest).
+
+Maintainers: run **Actions → Release → Run workflow** from `main`. Select `initial` once to publish
+the configured app version (currently 1.0.0), or choose `major`, `minor`, or `patch` to increment the
+highest existing stable `vX.Y.Z` tag. Keep `dry_run` enabled for a signed build without publication;
+disable it explicitly to publish. No push or tag automatically starts a public release.
+
+The workflow tests, builds and signs the versioned app using the same CI path. It checks the app,
+extension and core version fields, verifies the ZIP checksum, creates a non-overwriting annotated
+tag at the tested main commit, uploads both assets to a draft and compares the downloaded copies
+before publication. If main/tags change during the build, or a tag/release already exists, it fails
+instead of overwriting. If interrupted after tag creation, inspect that tag and any draft before
+retrying; do not blindly bump again.
 
 ## Enable in Xcode
 

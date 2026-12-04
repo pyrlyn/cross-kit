@@ -5,13 +5,26 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        default: ''
+      release_build_number:
+        type: string
+        default: ''
+    secrets:
+      MACOS_CERTIFICATE:
+        required: true
+      MACOS_CERTIFICATE_PWD:
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: crosskit-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: crosskit-ci-${{ github.ref }}-${{ inputs.release_version || 'regular' }}
+  cancel-in-progress: ${{ !inputs.release_version }}
 
 jobs:
   build:
@@ -33,13 +46,15 @@ jobs:
           # The hosted rustup shim alone is not a usable language server.
           rustup component add rust-analyzer
           rustup run "$(rustup show active-toolchain | awk '{print $1}')" rust-analyzer --version
+      - name: Test version planning
+        run: python3 -B scripts/test_release_version.py
       - name: Test
         run: scripts/test.sh -parallel-testing-enabled NO
       - name: Build universal Release
-        run: |
-          xcodebuild -project CrossKit.xcodeproj -scheme CrossKit -configuration Release \
-            -derivedDataPath "$RUNNER_TEMP/CrossKitBuild" \
-            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_BUILD_NUMBER: ${{ inputs.release_build_number }}
+        run: scripts/build-universal.sh "$RUNNER_TEMP/CrossKitBuild" "$RELEASE_VERSION" "$RELEASE_BUILD_NUMBER"
       - name: Verify built bundle
         run: |
           app="$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
@@ -54,9 +69,15 @@ jobs:
         run: scripts/ci-sign-bundle.sh "$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
       - name: Package signed app
         if: github.repository == 'pyrlyn/cross-kit' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           mkdir -p "$RUNNER_TEMP/dist"
-          zip="CrossKit-macos-universal-$GITHUB_SHA.zip"
+          if [ -n "$RELEASE_VERSION" ]; then
+            zip="CrossKit-v$RELEASE_VERSION-macos-universal.zip"
+          else
+            zip="CrossKit-macos-universal-$GITHUB_SHA.zip"
+          fi
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
             "$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app" "$RUNNER_TEMP/dist/$zip"
           cd "$RUNNER_TEMP/dist"
