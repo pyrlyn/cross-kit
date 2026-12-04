@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		070945F1C17DEB24C467D64B /* WatSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1143C22D1A6A5E34A249477 /* WatSource.swift */; };
+		07A87DA91FDD308C4A81A612 /* WATArtifactStagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EA23C9274F216FD73575D85 /* WATArtifactStagingTests.swift */; };
 		0D49256280C947C1CD21C22C /* CoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621836823A818ED078A0D68D /* CoverageView.swift */; };
 		0EBD85F8F81C20B2960B530A /* MessageFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFF1267C1D0A500A76DFE66 /* MessageFraming.swift */; };
 		11E8C7F13AFD162877DDE05C /* SourceEditorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 474FD3DFA8044633227D0B3C /* SourceEditorExtension.swift */; };
@@ -65,6 +66,7 @@
 		B4C04C5A03D7D4E31D4963E0 /* AppModel+Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDAF9E8AC825D7E44632AF8 /* AppModel+Features.swift */; };
 		B68971C51FCC3D6CC8E51F19 /* DebugSession+Inspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9482F5A13981455F043C8A80 /* DebugSession+Inspector.swift */; };
 		BBF5A8DED7FEC6A5AEA061E3 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C609CD82124EF359C39AFBA7 /* SettingsStore.swift */; };
+		C28FF22F1D058676FB74F67C /* WATArtifactStaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6C82D901E90B1270D4BCB3 /* WATArtifactStaging.swift */; };
 		C9BA3CD9451DBC2915E4C9E3 /* SharedPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089E63A52EED29A80180FB62 /* SharedPaths.swift */; };
 		CC3BD39CFB7CF4BAF8A122B6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5229CAEB5423E166383C34D2 /* SettingsView.swift */; };
 		CD075DCD8709AF90CE2050A7 /* TestModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820C560E4B42F70BAFE27438 /* TestModels.swift */; };
@@ -160,6 +162,7 @@
 		089E63A52EED29A80180FB62 /* SharedPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedPaths.swift; sourceTree = "<group>"; };
 		0A6D2D0CEF1C6DFF389DC5B6 /* PreviewRendererSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewRendererSource.swift; sourceTree = "<group>"; };
 		0E13546AF09675E8ABB2C77C /* EndToEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndToEndTests.swift; sourceTree = "<group>"; };
+		0EA23C9274F216FD73575D85 /* WATArtifactStagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WATArtifactStagingTests.swift; sourceTree = "<group>"; };
 		0FDCD8AAA0F7C1C1B08A247C /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		106963EF64EEADCB35776568 /* FramingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramingTests.swift; sourceTree = "<group>"; };
 		14280A0481DFDB45F5BB8A53 /* LanguageUnitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageUnitTests.swift; sourceTree = "<group>"; };
@@ -214,6 +217,7 @@
 		A9DA987BFFE7A18155236CA6 /* TestDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestDiscovery.swift; sourceTree = "<group>"; };
 		AA5A5B20B6B08E8C975B9F1B /* LanguageServerManagementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageServerManagementTests.swift; sourceTree = "<group>"; };
 		ACDAF9E8AC825D7E44632AF8 /* AppModel+Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Features.swift"; sourceTree = "<group>"; };
+		AE6C82D901E90B1270D4BCB3 /* WATArtifactStaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WATArtifactStaging.swift; sourceTree = "<group>"; };
 		B456DD0CA30F22D6604D0F6B /* CrossKitCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CrossKitCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1143C22D1A6A5E34A249477 /* WatSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatSource.swift; sourceTree = "<group>"; };
 		C1732DA81CA35FAD6E2A4928 /* DAPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DAPClient.swift; sourceTree = "<group>"; };
@@ -306,6 +310,7 @@
 				3E0670B3D8E7F14B9460EDAD /* ServerManager.swift */,
 				C609CD82124EF359C39AFBA7 /* SettingsStore.swift */,
 				089E63A52EED29A80180FB62 /* SharedPaths.swift */,
+				AE6C82D901E90B1270D4BCB3 /* WATArtifactStaging.swift */,
 				710002CB9AA8B1FFC296F63A /* Annotations */,
 				39695161EAE70F3C202ED9DE /* Coverage */,
 				B31CF405270540532383F8FC /* Debugging */,
@@ -417,6 +422,7 @@
 				14280A0481DFDB45F5BB8A53 /* LanguageUnitTests.swift */,
 				7012B98A17E5ADC1E6FF886E /* TestingUnitTests.swift */,
 				7B9037659067ECA665019BB2 /* TestRunEndToEndTests.swift */,
+				0EA23C9274F216FD73575D85 /* WATArtifactStagingTests.swift */,
 			);
 			path = CrossKitCoreTests;
 			sourceTree = "<group>";
@@ -681,6 +687,7 @@
 				656D6AD37EC294447D7170A9 /* LanguageUnitTests.swift in Sources */,
 				3AFB354B039041A72ECBA6C0 /* TestRunEndToEndTests.swift in Sources */,
 				A370474AA35A84E80E5929CA /* TestingUnitTests.swift in Sources */,
+				07A87DA91FDD308C4A81A612 /* WATArtifactStagingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -750,6 +757,7 @@
 				95147314EC69FEC2B0CAC163 /* TestRunner+Languages.swift in Sources */,
 				E608A3D123DC98CD4D04330A /* TestRunner.swift in Sources */,
 				1862877DA684EC338B2149BD /* ToolFinder.swift in Sources */,
+				C28FF22F1D058676FB74F67C /* WATArtifactStaging.swift in Sources */,
 				46F0E93AF7EB3CE5EE2B5CC6 /* WasmBinary.swift in Sources */,
 				197291CB0F6CEFE8634503AA /* WasmHarness.swift in Sources */,
 				1EAA360DFDDE2DEDBC47562A /* WasmTesting.swift in Sources */,
