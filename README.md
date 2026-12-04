@@ -87,9 +87,45 @@ before publication. If main/tags change during the build, or a tag/release alrea
 instead of overwriting. If interrupted after tag creation, inspect that tag and any draft before
 retrying; do not blindly bump again.
 
+## Install and manage from the terminal
+
+The repository includes the `crosskit` CLI; no local Xcode build or elevated privileges are
+needed to install a published signed release. From a checked-out copy of this repository:
+
+```sh
+./scripts/crosskit install --enable --open
+./scripts/crosskit status
+./scripts/crosskit uninstall
+```
+
+To use the short `crosskit` command anywhere, copy the reviewed script onto your own PATH
+(for example, `mkdir -p ~/.local/bin && install -m 755 scripts/crosskit ~/.local/bin/crosskit`
+if `~/.local/bin` is on PATH). The script does not edit shell profiles.
+
+- `crosskit install` downloads the latest stable GitHub Release; running it again updates the
+  app. Use `--version v1.0.0` to select a particular published stable release.
+- The ZIP and SHA-256 are checked before extraction, and all signed components must match
+  CrossKit's Developer ID team and bundle IDs. App, extension and Core versions must match the
+  release tag. If no public release exists yet, installation fails clearly.
+- The app goes into `~/Applications/CrossKit.app`. Only that exact, receipt-matched installation
+  is updated or removed; an unrelated manual copy is never adopted or overwritten.
+- Both install and uninstall accept `--dry-run`. Uninstall unregisters only the managed extension
+  path and preserves the app's settings and other copies. Quit CrossKit and Xcode before updating
+  or uninstalling; the CLI does not terminate either app.
+- `--enable` explicitly requests the current user's PlugInKit election only when the matching
+  extension is unique. This is a registry/election operation, not proof Xcode will load it.
+  `--open` requests normal app launch. macOS may still require first-launch approval,
+  extension activation, and Automation permission; the script does not change Gatekeeper,
+  quarantine, SIP, or TCC. If the signed but not notarized app cannot be opened, review
+  [Apple's guidance](https://support.apple.com/en-us/102445) and make the decision yourself.
+- The `crosskit lsp` command family is planned separately ([roadmap #16](https://github.com/pyrlyn/cross-kit/issues/16));
+  language-server management is not implemented by this installer.
+
 ## Enable in Xcode
 
-1. Copy `build/DerivedData/Build/Products/Release/CrossKit.app` to `/Applications` and open it once. A menu bar icon appears.
+1. If using the CLI, open `~/Applications/CrossKit.app` once. For a manual development build,
+   copy `build/DerivedData/Build/Products/Release/CrossKit.app` to `/Applications` and open it.
+   A menu bar icon appears.
 2. Go to **System Settings › General › Login Items & Extensions**, find **Xcode Source Editor** (or **Extensions › Xcode Source Editor**), and enable **CrossKit**. The **Open Extensions Settings…** button in CrossKit opens this pane.
 3. Restart Xcode. The commands appear under **Editor › CrossKit**. Bind keys in **Xcode › Settings › Key Bindings** by searching for "CrossKit".
 4. The first time you run a command, macOS asks whether CrossKit may control Xcode. Allow it so CrossKit can tell which file is being edited (see Limitations).

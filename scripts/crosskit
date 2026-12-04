@@ -1,0 +1,356 @@
+#!/bin/bash
+# User-level CrossKit installer for signed public GitHub releases (macOS 14+).
+set -euo pipefail
+umask 077
+REPOSITORY=pyrlyn/cross-kit
+TEAM_ID=V396KAC866
+APP_ID=dev.pyrlyn.CrossKit
+EXT_ID=dev.pyrlyn.CrossKit.Extension
+EXT_POINT=com.apple.dt.Xcode.extension.source-editor
+
+fail() { echo "CrossKit: $*" >&2; exit 1; }
+usage() {
+  cat <<'USAGE'
+Usage:
+  crosskit install [--version vX.Y.Z] [--enable] [--open] [--dry-run]
+  crosskit uninstall [--dry-run]
+  crosskit status
+
+Installs into ~/Applications/CrossKit.app; updates only an installation managed
+by this script. --enable explicitly requests the current user's PlugInKit
+election; macOS/Xcode may still require approval. --open launches the verified
+app normally, without bypassing Gatekeeper. Uninstall keeps application settings.
+USAGE
+}
+
+paths() {
+  app_parent="$HOME/Applications"
+  app="$app_parent/CrossKit.app"
+  extension="$app/Contents/PlugIns/CrossKitExtension.appex"
+  state_dir="$HOME/Library/Application Support/CrossKitInstaller"
+  receipt="$state_dir/managed-v1"
+  lock="$state_dir/lock"
+}
+
+check_locations() {
+  local location
+  for location in "$app_parent" "$HOME/Library" "$HOME/Library/Application Support" "$state_dir"; do
+    [[ ! -L "$location" ]] || fail "refusing a symlinked managed directory: $location"
+    [[ ! -e "$location" || -d "$location" ]] || fail "not a directory: $location"
+  done
+  [[ ! -L "$app" && ! -L "$receipt" ]] || fail "refusing a symlinked app or receipt"
+  [[ ! -e "$receipt" || ( -f "$receipt" && -O "$receipt" ) ]] ||
+    fail "invalid managed install receipt"
+}
+
+scratch=""
+stage=""
+keep_stage=0
+lock_held=0
+receipt_tmp=""
+cleanup() {
+  local result=$?
+  trap - EXIT
+  set +e
+  if [[ -n "$receipt_tmp" ]] && ! rm -f -- "$receipt_tmp"; then result=1; fi
+  if [[ -n "$scratch" ]] && ! rm -rf -- "$scratch"; then result=1; fi
+  if [[ -n "$stage" ]]; then
+    if [[ "$keep_stage" == 1 ]]; then
+      echo "CrossKit: interrupted update/removal; recovery files retained at $stage" >&2
+    else
+      if ! rm -rf -- "$stage"; then result=1; fi
+    fi
+  fi
+  if [[ "$lock_held" == 1 ]] && ! rmdir "$lock"; then result=1; fi
+  exit "$result"
+}
+acquire_lock() {
+  check_locations
+  mkdir -p "$state_dir"
+  check_locations
+  mkdir "$lock" 2>/dev/null || fail "another install/uninstall is active (or its lock requires review): $lock"
+  lock_held=1
+}
+
+verify_bundle() {
+  local candidate="$1" wanted_version="${2:-}" bundle identifier requirement details plist path
+  [[ -d "$candidate" && ! -L "$candidate" ]] || return 1
+  /usr/bin/codesign --verify --deep --strict "$candidate" || return 1
+  # Team ID and Developer ID Application certificate type are pinned; renewals
+  # with the same Apple team remain valid without pinning a short-lived leaf.
+  requirement="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$TEAM_ID\""
+  for path in "." "Contents/PlugIns/CrossKitExtension.appex" "Contents/Frameworks/CrossKitCore.framework" "Contents/PlugIns/CrossKitExtension.appex/Contents/Frameworks/XcodeKit.framework"; do
+    bundle="$candidate/$path"
+    case "$path" in
+      .) identifier=$APP_ID ;;
+      *CrossKitExtension.appex) identifier=$EXT_ID ;;
+      *CrossKitCore.framework) identifier=dev.pyrlyn.CrossKit.Core ;;
+      *XcodeKit.framework) identifier=com.apple.dt.XcodeKit ;;
+    esac
+    /usr/bin/codesign --verify --strict -R "=identifier \"$identifier\" and $requirement" "$bundle" || return 1
+    details="$(/usr/bin/codesign -d --verbose=4 "$bundle" 2>&1)" || return 1
+    grep -q '^Timestamp=' <<<"$details" || return 1
+  done
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$candidate/Contents/Info.plist")" = "$APP_ID" ]] || return 1
+  plist="$candidate/Contents/PlugIns/CrossKitExtension.appex/Contents/Info.plist"
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "$EXT_ID" ]] || return 1
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$plist")" = "$EXT_POINT" ]] || return 1
+  if [[ -n "$wanted_version" ]]; then
+    for plist in "$candidate/Contents/Info.plist" "$plist" "$candidate/Contents/Frameworks/CrossKitCore.framework/Resources/Info.plist"; do
+      [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$wanted_version" ]] || return 1
+    done
+  fi
+}
+
+receipt_for() {
+  local candidate="$1" digest
+  digest="$(/usr/bin/shasum -a 256 "$candidate/Contents/MacOS/CrossKit" | cut -d ' ' -f1)" || return 1
+  [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]] || return 1
+  printf 'CrossKit managed install v1\npath=%s\nteam=%s\nid=%s\nsha256=%s\n' "$app" "$TEAM_ID" "$APP_ID" "$digest"
+}
+
+# Return 1 only for a completely absent app. Refuse unmanaged/replaced apps
+# instead of silently adopting or deleting them.
+managed_install_exists() {
+  local expected
+  check_locations
+  [[ -e "$app" ]] || return 1
+  [[ -d "$app" && -f "$receipt" && -O "$receipt" ]] ||
+    fail "an app already exists at $app but is not managed by this installer"
+  verify_bundle "$app" || fail "existing managed app signature is invalid; refusing to modify it"
+  expected="$(receipt_for "$app")" || fail "could not verify existing app receipt"
+  [[ "$(cat "$receipt")" = "$expected" ]] ||
+    fail "existing app differs from the install receipt; refusing to modify it"
+}
+
+curl_release() {
+  /usr/bin/curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    --connect-timeout 15 --max-time 180 --retry 2 "$@"
+}
+
+valid_tag() { [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
+
+# Download only assets matching the release workflow's exact names. BSD tar's
+# default safe extraction rejects parent traversal and symlink traversal; do
+# not use -P/--absolute-paths. Also preflight every archive member.
+download_release() {
+  local tag="$1" zip digest member
+  if [[ -z "$tag" ]]; then
+    curl_release "https://api.github.com/repos/$REPOSITORY/releases/latest" -o "$scratch/latest.json" ||
+      fail "no latest public CrossKit release is available"
+    tag="$(/usr/bin/plutil -extract tag_name raw -o - "$scratch/latest.json")" ||
+      fail "could not read latest release tag"
+  fi
+  valid_tag "$tag" || fail "expected a stable release tag vX.Y.Z"
+  selected_tag="$tag"
+  zip="CrossKit-$tag-macos-universal.zip"
+  curl_release --max-filesize 268435456 "https://github.com/$REPOSITORY/releases/download/$tag/$zip" -o "$scratch/$zip" ||
+    fail "could not download $zip"
+  curl_release --max-filesize 4096 "https://github.com/$REPOSITORY/releases/download/$tag/$zip.sha256" -o "$scratch/$zip.sha256" ||
+    fail "could not download release checksum"
+  digest="$(cut -d ' ' -f1 "$scratch/$zip.sha256")"
+  [[ "$digest" =~ ^[[:xdigit:]]{64}$ && "$(cat "$scratch/$zip.sha256")" = "$digest  $zip" ]] ||
+    fail "invalid checksum file"
+  (cd "$scratch" && /usr/bin/shasum -a 256 -c "$zip.sha256") || fail "release checksum mismatch"
+
+  /usr/bin/tar -tf "$scratch/$zip" > "$scratch/members" || fail "invalid ZIP archive"
+  while IFS= read -r member; do
+    case "$member" in
+      CrossKit.app|CrossKit.app/*|__MACOSX|__MACOSX/*) ;;
+      *) fail "unexpected archive member" ;;
+    esac
+    case "/$member/" in */../*|*/./*|*\\*) fail "unsafe archive member" ;; esac
+  done < "$scratch/members"
+  mkdir "$scratch/extracted"
+  /usr/bin/tar --no-same-owner -xf "$scratch/$zip" -C "$scratch/extracted" || fail "could not safely extract release"
+  verify_bundle "$scratch/extracted/CrossKit.app" "${tag#v}" ||
+    fail "release signature, team, extension or version did not verify"
+}
+
+# PlugInKit's match view is per-user and does not prove host-specific Xcode
+# eligibility. Verify the exact registered path conservatively; unrecognized
+# output falls back to System Settings, never to undocumented database changes.
+plugin_command() { /usr/bin/pluginkit "$@"; }
+
+read_matches() {
+  local line
+  matches=0
+  exact_matches=0
+  elected=0
+  # Match all physical instances of the identifier, not just this protocol,
+  # because a PlugInKit election applies to the entire identifier.
+  match_output="$(plugin_command -m -A -D -v -i "$EXT_ID")" || return 1
+  while IFS= read -r line; do
+    [[ "$line" == *"$EXT_ID"* ]] || continue
+    matches=$((matches+1))
+    # -v on macOS emits a tab-separated, single-line record; allow the
+    # older space-delimited form too, but still require the exact path suffix.
+    if [[ "$line" == *$'\t'"$extension" || "$line" == *" $extension" ]]; then
+      exact_matches=$((exact_matches+1))
+      line="${line#"${line%%[![:space:]]*}"}"
+      [[ "$line" != +* ]] || elected=1
+    fi
+  done <<< "$match_output"
+}
+
+manual_enable() {
+  echo "Open $app once if needed. If CrossKit is not active in Xcode, enable it in System Settings → General → Login Items & Extensions → Xcode Source Editor (macOS 14: Privacy & Security → Extensions)."
+  echo "Restart Xcode yourself and look for Editor → CrossKit. Approve Automation only if you want CrossKit to control Xcode."
+}
+
+register_extension() {
+  if ! plugin_command -a "$extension" || ! read_matches || [[ "$exact_matches" != 1 ]]; then
+    echo "CrossKit: PlugInKit registration not confirmed; macOS may discover the app after first launch." >&2
+    return 1
+  fi
+  echo "Registered CrossKit's exact extension path in the current user's PlugInKit registry."
+}
+enable_extension() {
+  # User elections are per identifier, including duplicate copies. Do not
+  # change them unless this is the only matching physical instance.
+  read_matches || return 1
+  if [[ "$matches" != 1 || "$exact_matches" != 1 ]]; then
+    echo "CrossKit: duplicate or unrecognized extension records; refusing an identifier-wide election." >&2
+    return 1
+  fi
+  plugin_command -e use -p "$EXT_POINT" -i "$EXT_ID" || return 1
+  read_matches && [[ "$matches" = 1 && "$exact_matches" = 1 && "$elected" = 1 ]] || return 1
+  echo "Current-user PlugInKit election is use; Xcode host approval/activation is not guaranteed."
+}
+unregister_extension() {
+  # Remove only this exact physical path, never set ignore/default for the ID
+  # (that would alter other copies' election).
+  if plugin_command -r "$extension"; then return 0; fi
+  if read_matches && [[ "$matches" == 0 ]]; then
+    echo "No PlugInKit record exists for this identifier."
+    return 0
+  fi
+  return 1
+}
+
+install_app() {
+  local tag="$1" dry="$2" enable="$3" launch="$4" old=0 new
+  if managed_install_exists; then old=1; fi
+  if [[ "$dry" == 1 ]]; then
+    echo "Would verify signed release ${tag:-latest}, install/update $app, and register its extension. No files or settings changed."
+    [[ "$enable" == 0 ]] || echo "Would request the explicit current-user PlugInKit election after checking duplicates."
+    [[ "$launch" == 0 ]] || echo "Would open the app normally."
+    return
+  fi
+  acquire_lock
+  # Check again after lock acquisition; another process may have installed it.
+  old=0
+  if managed_install_exists; then old=1; fi
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/crosskit-release.XXXXXX")"
+  download_release "$tag"
+  mkdir -p "$app_parent"
+  check_locations
+  stage="$(mktemp -d "$app_parent/.crosskit-stage.XXXXXX")"
+  new="$stage/CrossKit.app"
+  /usr/bin/ditto "$scratch/extracted/CrossKit.app" "$new" || fail "could not stage verified app"
+  verify_bundle "$new" "${selected_tag#v}" || fail "staged bundle signature failed"
+  receipt_tmp="$(mktemp "$state_dir/.receipt.XXXXXX")"
+  receipt_for "$new" > "$receipt_tmp" || fail "could not prepare install receipt"
+  # Keep the old app in the same filesystem until the new app and receipt
+  # are committed. On interruption preserve the recovery folder.
+  keep_stage=1
+  if [[ "$old" == 1 ]]; then
+    mv -- "$app" "$stage/previous.app" || fail "could not stage the previous app"
+  fi
+  if ! mv -- "$new" "$app"; then
+    if [[ "$old" == 1 ]] && mv -- "$stage/previous.app" "$app"; then keep_stage=0; fi
+    fail "could not install staged app"
+  fi
+  if ! mv -f -- "$receipt_tmp" "$receipt"; then
+    if mv -- "$app" "$new"; then
+      if [[ "$old" == 0 ]] || mv -- "$stage/previous.app" "$app"; then keep_stage=0; fi
+    fi
+    fail "could not commit receipt; attempted rollback"
+  fi
+  receipt_tmp=""
+  keep_stage=0
+  echo "Installed CrossKit $selected_tag at $app (Developer ID verified)."
+  if register_extension; then
+    if [[ "$enable" == 1 ]] && ! enable_extension; then
+      echo "CrossKit: automatic election not confirmed; use System Settings." >&2
+    fi
+  fi
+  if [[ "$launch" == 1 ]]; then
+    /usr/bin/open "$app" || echo "CrossKit: macOS did not accept the launch request; open manually." >&2
+  fi
+  # Signed is not the same as notarized; do not strip quarantine or alter
+  # Gatekeeper, TCC, SIP, or Xcode preferences.
+  manual_enable
+}
+
+uninstall_app() {
+  local dry="$1"
+  if ! managed_install_exists; then
+    echo "CrossKit is not installed at the managed path. Nothing removed."
+    return
+  fi
+  if [[ "$dry" == 1 ]]; then
+    echo "Would unregister $extension and remove verified managed app $app. Settings preserved."
+    return
+  fi
+  acquire_lock
+  if ! managed_install_exists; then echo "CrossKit is already absent. Nothing removed."; return; fi
+  unregister_extension || fail "could not unregister the exact extension; app not removed"
+  stage="$(mktemp -d "$app_parent/.crosskit-remove.XXXXXX")"
+  keep_stage=1
+  mv -- "$app" "$stage/CrossKit.app" || fail "could not move managed app"
+  if ! rm -- "$receipt"; then
+    if mv -- "$stage/CrossKit.app" "$app"; then
+      keep_stage=0
+      register_extension || true
+    fi
+    fail "could not remove receipt; attempted rollback"
+  fi
+  keep_stage=0
+  if ! read_matches || [[ "$exact_matches" != 0 ]]; then
+    echo "CrossKit: PlugInKit still has an unconfirmed/stale record; restart Xcode or check System Settings." >&2
+  fi
+  echo "Uninstalled CrossKit from $app. Settings and unrelated copies were preserved."
+}
+
+main() {
+  local command="${1:-help}" tag="" dry=0 enable=0 launch=0
+  if [[ "$command" == help || "$command" == --help || "$command" == -h ]]; then usage; return; fi
+  # Reserve a distinct future dispatcher for the shared GUI/CLI LSP manager.
+  if [[ "$command" == lsp ]]; then fail "LSP management is planned but is not implemented in this CLI version."; fi
+  [[ "$(uname -s)" = Darwin ]] || fail "macOS is required"
+  [[ "$(id -u)" != 0 ]] || fail "run as your own user, not with sudo"
+  shift
+  while [[ "$#" != 0 ]]; do
+    case "$1" in
+      --version)
+        [[ "$command" == install && "$#" -ge 2 ]] || fail "--version needs a stable tag on install"
+        tag="$2"; [[ "$tag" == v* ]] || tag="v$tag"
+        valid_tag "$tag" || fail "expected vX.Y.Z"; shift ;;
+      --enable) [[ "$command" == install ]] || fail "--enable is install-only"; enable=1 ;;
+      --open) [[ "$command" == install ]] || fail "--open is install-only"; launch=1 ;;
+      --dry-run) [[ "$command" == install || "$command" == uninstall ]] || fail "--dry-run is install/uninstall-only"; dry=1 ;;
+      *) fail "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  paths
+  check_locations
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  case "$command" in
+    install) install_app "$tag" "$dry" "$enable" "$launch" ;;
+    uninstall) uninstall_app "$dry" ;;
+    status)
+      if managed_install_exists; then
+        echo "Verified managed CrossKit app at $app"
+        read_matches && echo "PlugInKit exact registrations: $exact_matches; user election use: $elected" || true
+      else
+        echo "CrossKit is not installed at the managed path."
+      fi ;;
+    *) usage; fail "unknown command: $command" ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
