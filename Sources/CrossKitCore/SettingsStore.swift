@@ -50,6 +50,26 @@ public final class SettingsStore: @unchecked Sendable {
         defaults.set(enabled, forKey: key(language, "enabled"))
     }
 
+    // MARK: Language server management (shared GUI/CLI preferences)
+
+    /// Proactive host offers are opt-in. The core manager itself never watches files.
+    public var proactiveLanguageServerOffers: Bool {
+        get { defaults.object(forKey: "lsp.proactiveOffers") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "lsp.proactiveOffers") }
+    }
+
+    public func preferredLanguageServerProvider(for language: Language) -> LanguageServerProviderID? {
+        defaults.string(forKey: key(language, "lsp.provider")).flatMap(LanguageServerProviderID.init(rawValue:))
+    }
+
+    public func setPreferredLanguageServerProvider(_ provider: LanguageServerProviderID?, for language: Language) {
+        if let provider {
+            defaults.set(provider.rawValue, forKey: key(language, "lsp.provider"))
+        } else {
+            defaults.removeObject(forKey: key(language, "lsp.provider"))
+        }
+    }
+
     // MARK: Server binary
 
     /// A user-chosen binary; nil means auto-detect.
@@ -305,7 +325,7 @@ public final class SettingsStore: @unchecked Sendable {
     }
 
     public func resetToDefaults(for language: Language) {
-        for name in ["enabled", "serverPath", "arguments", "extensions", "testRunner", "testExecutable", "testArguments", "debugger"] {
+        for name in ["enabled", "serverPath", "lsp.provider", "arguments", "extensions", "testRunner", "testExecutable", "testArguments", "debugger"] {
             defaults.removeObject(forKey: key(language, name))
         }
         for feature in Feature.allCases {
