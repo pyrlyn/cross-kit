@@ -16,6 +16,7 @@ extension="$app/Contents/PlugIns/CrossKitExtension.appex"
 # Development signature is ONLY a test fixture; never relax production trust.
 if verify_bundle "$app"; then fail "expected an ad-hoc fixture, not a trusted distribution app"; fi
 read_matches || fail "cannot query runner registry"
+printf 'Initial fixture registry matches=%s exact=%s use=%s\n%s\n' "$matches" "$exact_matches" "$elected" "$match_output"
 [[ "$matches" = "$exact_matches" && "$matches" -le 1 && "$elected" = 0 ]] ||
   fail "unexpected pre-existing or elected registry entries; no mutation attempted"
 removed=""
