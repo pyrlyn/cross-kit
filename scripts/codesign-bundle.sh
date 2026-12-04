@@ -9,6 +9,9 @@ appex="$app/Contents/PlugIns/CrossKitExtension.appex"
 # Local/ad-hoc signing remains unchanged. CI opts into a secure timestamp and
 # limits identity lookup to its temporary keychain.
 sign() {
+  # The final argument is always the bundle; no identity private material in logs.
+  for bundle do :; done
+  printf 'Signing %s\n' "$(basename "$bundle")"
   if [ "${CROSSKIT_SIGN_TIMESTAMP:-0}" = 1 ]; then
     set -- --timestamp "$@"
   else
@@ -23,4 +26,8 @@ sign() {
 [ -d "$app/Contents/Frameworks/CrossKitCore.framework" ] && sign "$app/Contents/Frameworks/CrossKitCore.framework"
 sign --entitlements "$src/Sources/CrossKitExtension/CrossKitExtension.entitlements" "$appex"
 sign --entitlements "$src/Sources/CrossKitApp/CrossKit.entitlements" "$app"
-echo "Signed $app with identity '$identity'"
+if [ -n "${CROSSKIT_SIGN_KEYCHAIN:-}" ]; then
+  echo "Signed $app with the verified CI identity"
+else
+  echo "Signed $app with identity '$identity'"
+fi

@@ -19,14 +19,62 @@ src="$(cd "$(dirname "$0")/.." && pwd)"
 temp="$(mktemp -d "$RUNNER_TEMP/crosskit-sign.XXXXXX")"
 keychain="$temp/ci.keychain-db"
 certificate="$temp/signing.p12"
+previous_keychains=()
+previous_search_list=""
+search_list_saved=0
+keychain_created=0
+set_runner_search_list() {
+  # Bash 3.2 treats empty arrays as unset under nounset.
+  if (( ${#previous_keychains[@]} > 0 )); then
+    security list-keychains -d user -s "$@" "${previous_keychains[@]}" >/dev/null
+  else
+    security list-keychains -d user -s "$@" >/dev/null
+  fi
+}
 cleanup() {
-  security delete-keychain "$keychain" >/dev/null 2>&1 || true
-  rm -f "$certificate"
-  rmdir "$temp" 2>/dev/null || true
+  local result=$?
+  # Always attempt every cleanup action, including restoration on a signing failure.
+  trap - EXIT
+  set +e
+  if [[ "$keychain_created" == 1 || -e "$keychain" ]]; then
+    if ! security delete-keychain "$keychain" >/dev/null 2>&1 || [[ -e "$keychain" ]]; then
+      echo "Failed to remove the ephemeral signing keychain." >&2
+      result=1
+    fi
+  fi
+  if [[ "$search_list_saved" == 1 ]]; then
+    local restored_search_list
+    if ! set_runner_search_list ||
+       ! restored_search_list="$(security list-keychains -d user)" ||
+       [[ "$restored_search_list" != "$previous_search_list" ]]; then
+      echo "Failed to restore the runner keychain search list." >&2
+      result=1
+    else
+      echo "Restored the runner keychain search list"
+    fi
+  fi
+  rm -f "$certificate" || result=1
+  rmdir "$temp" || result=1
+  exit "$result"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+# Snapshot before create-keychain (which may itself modify the search list).
+# Parse security's quoted pathname output as data; never use eval.
+previous_search_list="$(security list-keychains -d user)"
+keychain_line_pattern='^[[:space:]]*"([^"]+)"[[:space:]]*$'
+while IFS= read -r entry; do
+  [[ -z "$entry" ]] && continue
+  if [[ "$entry" =~ $keychain_line_pattern ]]; then
+    previous_keychains+=("${BASH_REMATCH[1]}")
+  else
+    echo "Unexpected runner keychain search-list format; refusing to modify it." >&2
+    exit 1
+  fi
+done <<< "$previous_search_list"
+search_list_saved=1
 
 # Do not put the supplied certificate contents in command arguments or logs.
 echo "Decode organization signing PKCS#12"
@@ -36,6 +84,7 @@ keychain_password="$(/usr/bin/openssl rand -hex 32)"
 
 echo "Create isolated signing keychain"
 security create-keychain -p "$keychain_password" "$keychain"
+keychain_created=1
 security set-keychain-settings -lut 600 "$keychain"
 security unlock-keychain -p "$keychain_password" "$keychain"
 
@@ -63,6 +112,12 @@ unset valid_identities
 echo "Authorize codesign to use the imported private key"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -t private -k "$keychain_password" "$keychain" >/dev/null
 unset keychain_password
+
+# codesign also resolves its certificate chain via the runner's search list,
+# even when identity lookup is constrained by --keychain. Keep existing entries
+# and restore the exact prior list on every exit.
+echo "Add the temporary keychain to the runner search list"
+set_runner_search_list "$keychain"
 
 echo "Sign and verify all universal bundles"
 CROSSKIT_SIGN_IDENTITY="$identity" CROSSKIT_SIGN_KEYCHAIN="$keychain" CROSSKIT_SIGN_TIMESTAMP=1 \
