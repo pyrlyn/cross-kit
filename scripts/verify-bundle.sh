@@ -20,10 +20,15 @@ done
 for bundle in "$core" "$kit" "$appex" "$app"; do
   /usr/bin/codesign --verify --strict --verbose=2 "$bundle"
   if [[ -n "$identity" ]]; then
-    /usr/bin/codesign --verify --strict -R "certificate leaf = H\"$identity\"" "$bundle"
+    # The '=' prefix denotes an inline requirement, not a requirement file path.
+    /usr/bin/codesign --verify --strict -R "=certificate leaf = H\"$identity\"" "$bundle"
     details="$(/usr/bin/codesign -d --verbose=4 "$bundle" 2>&1)"
-    grep -q '^Authority=Developer ID Application: ' <<<"$details"
-    grep -q '^Timestamp=' <<<"$details"
+    if ! grep -q '^Authority=Developer ID Application: ' <<<"$details" ||
+       ! grep -q '^Timestamp=' <<<"$details"; then
+      echo "Expected Developer ID Application authority and secure timestamp: $(basename "$bundle")" >&2
+      exit 1
+    fi
+    echo "Verified expected Developer ID leaf and timestamp: $(basename "$bundle")"
   fi
 done
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
