@@ -342,7 +342,7 @@ final class DebugEndToEndTests: XCTestCase {
 
     func testKotlinDebugFileWithJDWP() async throws {
         guard TestToolchain().gradle() != nil else { throw XCTSkip("gradle not found") }
-        guard let jdb = DebuggerLocator().jdb() else { throw XCTSkip("no JDK with jdb found") }
+        guard DebuggerLocator().jdb() != nil else { throw XCTSkip("no JDK with jdb found") }
         let offline = FileManager.default.fileExists(atPath: ServerLocator().home
             .appendingPathComponent(".gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib").path)
         let h = try makeHarness("kotlin", files: [
@@ -373,23 +373,16 @@ final class DebugEndToEndTests: XCTestCase {
         let session = try XCTUnwrap(h.handler.debugService.allSessions.first)
         let waiting = session.snapshot
         XCTAssertEqual(waiting.state, .waitingForDebugger)
-        let address = try XCTUnwrap(waiting.jdwpAddress)
+        _ = try XCTUnwrap(waiting.jdwpAddress)
         XCTAssertTrue(outcome.message?.contains("stop at demo.MainKt:5") == true, outcome.message ?? "")
 
-        // Attach jdb exactly like the generated Terminal script (it reads .jdbrc from the session directory).
-        let script = try XCTUnwrap(h.scripts.last)
-        let sessionDir = script.deletingLastPathComponent()
-        let jdbrc = try String(contentsOf: sessionDir.appendingPathComponent(".jdbrc"), encoding: .utf8)
-        XCTAssertEqual(jdbrc, "stop at demo.MainKt:5\nrun\n")
-        let collector = OutputCollector()
-        let jdbProcess = try ChildProcess(executable: jdb.path, arguments: ["-attach", address], environment: ProcessInfo.processInfo.environment,
-                                          currentDirectory: sessionDir.path,
-                                          onStdout: { collector.add($0) }, onStderr: { collector.add($0) }, onExit: { _ in })
+        let (jdbProcess, collector) = try await startJDB(script: XCTUnwrap(h.scripts.last), breakpoint: "stop at demo.MainKt:5")
         defer { jdbProcess.killGroup() }
         try await collector.wait(for: "Breakpoint hit", timeout: 60)
         try await collector.wait(for: "demo.MainKt.add(), line=5", timeout: 10)
         try jdbProcess.write(Data("locals\n".utf8))
         try await collector.wait(for: "sum = 42", timeout: 20)
+        XCTAssertFalse(collector.text.contains("Nothing suspended"), collector.text)
         try jdbProcess.write(Data("cont\n".utf8))
         let ended = try await waitFor(session, timeout: 60) { $0.state == .exited }
         XCTAssertEqual(ended.exitCode, 0, ended.output)
@@ -401,7 +394,7 @@ final class DebugEndToEndTests: XCTestCase {
 
     func testKotlinDebugTestWithJDWP() async throws {
         guard TestToolchain().gradle() != nil else { throw XCTSkip("gradle not found") }
-        guard let jdb = DebuggerLocator().jdb() else { throw XCTSkip("no JDK with jdb found") }
+        guard DebuggerLocator().jdb() != nil else { throw XCTSkip("no JDK with jdb found") }
         let offline = FileManager.default.fileExists(atPath: ServerLocator().home
             .appendingPathComponent(".gradle/caches/modules-2/files-2.1/org.junit/junit-bom/5.13.4").path)
         let h = try makeHarness("kotlin-test", files: [
@@ -443,16 +436,13 @@ final class DebugEndToEndTests: XCTestCase {
         print("[e2e-debug] kotlin test: \(outcome.message ?? "")")
         XCTAssertTrue(outcome.message?.contains("stop at demo.CalcTest:10") == true, outcome.message ?? "")
         let session = try XCTUnwrap(h.handler.debugService.allSessions.first)
-        let address = try XCTUnwrap(session.snapshot.jdwpAddress)
-        let sessionDir = try XCTUnwrap(h.scripts.last).deletingLastPathComponent()
-        let collector = OutputCollector()
-        let jdbProcess = try ChildProcess(executable: jdb.path, arguments: ["-attach", address], environment: ProcessInfo.processInfo.environment,
-                                          currentDirectory: sessionDir.path,
-                                          onStdout: { collector.add($0) }, onStderr: { collector.add($0) }, onExit: { _ in })
+        _ = try XCTUnwrap(session.snapshot.jdwpAddress)
+        let (jdbProcess, collector) = try await startJDB(script: XCTUnwrap(h.scripts.last), breakpoint: "stop at demo.CalcTest:10")
         defer { jdbProcess.killGroup() }
         try await collector.wait(for: "demo.CalcTest.adds(), line=10", timeout: 60)
         try jdbProcess.write(Data("locals\n".utf8))
         try await collector.wait(for: "value = 3", timeout: 20)
+        XCTAssertFalse(collector.text.contains("Nothing suspended"), collector.text)
         try jdbProcess.write(Data("cont\n".utf8))
         let ended = try await waitFor(session, timeout: 120) { $0.state == .exited }
         XCTAssertEqual(ended.exitCode, 0, ended.output)
@@ -462,6 +452,36 @@ final class DebugEndToEndTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Execute the actual generated Terminal command and verify the debugger starts in the expected state.
+    private func startJDB(script: URL, breakpoint: String) async throws -> (ChildProcess, OutputCollector) {
+        let directory = script.deletingLastPathComponent()
+        let jdbrc = try String(contentsOf: directory.appendingPathComponent(".jdbrc"), encoding: .utf8)
+        XCTAssertEqual(jdbrc, "\(breakpoint)\n")
+        let collector = OutputCollector()
+        let process = try ChildProcess(executable: script.path, arguments: [], environment: ProcessInfo.processInfo.environment,
+                                       currentDirectory: directory.path,
+                                       onStdout: { collector.add($0) }, onStderr: { collector.add($0) }, onExit: { _ in })
+        do {
+            try await continueJDBIfNeeded(process, collector: collector)
+            return (process, collector)
+        } catch {
+            process.killGroup()
+            throw error
+        }
+    }
+
+    private func continueJDBIfNeeded(_ process: ChildProcess, collector: OutputCollector) async throws {
+        if FileManager.default.isExecutableFile(atPath: "/usr/bin/expect") {
+            try await collector.wait(for: "CrossKit: JVM startup ready; continuing to breakpoint.", timeout: 40)
+        } else {
+            // On hosts without system expect, exercise the documented manual fallback.
+            try await collector.wait(for: "CrossKit: type cont once the suspended debugger prompt appears.", timeout: 10)
+            try await collector.wait(for: "VM Started:", timeout: 30)
+            try await collector.wait(for: "main[1]", timeout: 30)
+            try process.write(Data("cont\n".utf8))
+        }
+    }
 
     private func waitFor(_ session: DebugSession, timeout: TimeInterval,
                          _ condition: (DebugSessionSnapshot) -> Bool) async throws -> DebugSessionSnapshot {
