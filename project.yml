@@ -52,6 +52,8 @@ targets:
       path: Sources/CrossKitApp/Info.plist
       properties:
         CFBundleDisplayName: CrossKit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.developer-tools
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSAppleEventsUsageDescription: CrossKit asks Xcode which source file is being edited so language servers see the right project.
@@ -87,6 +89,8 @@ targets:
       path: Sources/CrossKitExtension/Info.plist
       properties:
         CFBundleDisplayName: CrossKit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "Copyright © 2026 pyrlyn"
         NSExtension:
