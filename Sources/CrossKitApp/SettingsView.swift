@@ -90,6 +90,24 @@ struct LanguageSection: View {
                     Button("Use Auto-detect") { model.setCustomPath(nil, for: language) }
                         .disabled(!model.isCustomPath(language))
                 }
+                if let inventory = model.languageServerInventory[language] {
+                    LabeledContent("LSP inventory") {
+                        Text(inventory.state.rawValue).font(.caption.monospaced())
+                    }
+                    if inventory.state == .missing || inventory.state == .preferredProviderMissing {
+                        ForEach(inventory.releaseMetadata, id: \.provider) { release in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(release.provider.rawValue) \(release.version) · review required")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(release.note).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if !inventory.hasReviewedRelease {
+                            Text("Automatic installation is not available until this release is verified.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 if model.effectivePath(language) == nil {
                     Text("Install with: \(language.installHint)")
                         .font(.caption)

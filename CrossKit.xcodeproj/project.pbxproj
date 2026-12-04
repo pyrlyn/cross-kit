@@ -41,6 +41,7 @@
 		64E7EE4E1FCBAEBD7C1BEFD2 /* KotlinProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52B868AD575185F71072ECB /* KotlinProject.swift */; };
 		656D6AD37EC294447D7170A9 /* LanguageUnitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14280A0481DFDB45F5BB8A53 /* LanguageUnitTests.swift */; };
 		66048B07048FC1FC4CD3B3E6 /* CoverageEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A37F4248167724070358013 /* CoverageEndToEndTests.swift */; };
+		669266F3640667E7C611E6DB /* LanguageServerCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05E8771E6EAD8E97682B85B /* LanguageServerCommandTests.swift */; };
 		67159A475C0C99D0D8C7EDBA /* CrossKitCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5B889993344D4587F656E372 /* CrossKitCore.framework */; };
 		683287F464F4F186EC74FB44 /* JSTesting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8FCF9BCF24CA006C38DB4E /* JSTesting.swift */; };
 		6D2E913CF242E03EE1DA00BC /* ServerLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72C73C3039C3E3886CEFEEC /* ServerLocator.swift */; };
@@ -70,6 +71,7 @@
 		CEEE12E315F04FDAF0E52529 /* JSONRPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6266F62C5EAE0AABF25B348 /* JSONRPC.swift */; };
 		CF36B063E55F15AE911C43C9 /* FeatureUnitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693B0CAE3D43F7ABFE20ABF1 /* FeatureUnitTests.swift */; };
 		D571384FDBB60D341165BBC5 /* CrossKitExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E8D433C9204DB0282584FBCA /* CrossKitExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D7099ED5077A059D794C42FC /* LanguageServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDFB6B47D071491D48773D11 /* LanguageServerCatalog.swift */; };
 		DB72BBD3E59D1558965D3F3E /* CrossKitCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5B889993344D4587F656E372 /* CrossKitCore.framework */; };
 		DF0CF1F9937B25C15AF761B8 /* CppTesting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 964DFD5B4F748A8C5915D0FC /* CppTesting.swift */; };
 		DFE171A5AA3493B2BEBC8297 /* LSPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75A06FF15BFEABAE22DCCA43 /* LSPClient.swift */; };
@@ -81,6 +83,7 @@
 		F0073FE5ED74FF5801983CEC /* CrossKitCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5B889993344D4587F656E372 /* CrossKitCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F17F710C445F0F93C878D05C /* TestResultParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7C12A98798037E9089FAB0D /* TestResultParser.swift */; };
 		F39FEF493468F6805606046D /* FeatureEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93C37ABE8720F04CA0ED207F /* FeatureEndToEndTests.swift */; };
+		F6862C5C6CAFC3D88FC63578 /* LanguageServerCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDB59477A6B656A8386ADEF /* LanguageServerCommands.swift */; };
 		FB71C00E3FADBEC98835DF25 /* DebugSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A893D40E26A63AA83C1797F /* DebugSession.swift */; };
 		FEF85C1E7D1BCB7D4BC1507C /* LanguageServerManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0D35605E0A04A9ED0C552E /* LanguageServerManagement.swift */; };
 /* End PBXBuildFile section */
@@ -204,6 +207,7 @@
 		964DFD5B4F748A8C5915D0FC /* CppTesting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CppTesting.swift; sourceTree = "<group>"; };
 		98C3E29AC37818F4B4945439 /* WasmHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WasmHarness.swift; sourceTree = "<group>"; };
 		9EDD825428C0D8BFDDD3D13E /* AppModel+Inspection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Inspection.swift"; sourceTree = "<group>"; };
+		A05E8771E6EAD8E97682B85B /* LanguageServerCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageServerCommandTests.swift; sourceTree = "<group>"; };
 		A4CB1870261975867CACFDA3 /* CoverageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageModels.swift; sourceTree = "<group>"; };
 		A8A782BEED5BA1A1DE7AECF1 /* XcodeDocumentLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeDocumentLocator.swift; sourceTree = "<group>"; };
 		A986331BDC7681BECF71BD19 /* TestResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestResultsView.swift; sourceTree = "<group>"; };
@@ -226,7 +230,9 @@
 		E52B868AD575185F71072ECB /* KotlinProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KotlinProject.swift; sourceTree = "<group>"; };
 		E6266F62C5EAE0AABF25B348 /* JSONRPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONRPC.swift; sourceTree = "<group>"; };
 		E8D433C9204DB0282584FBCA /* CrossKitExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CrossKitExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBDB59477A6B656A8386ADEF /* LanguageServerCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageServerCommands.swift; sourceTree = "<group>"; };
 		EC27CE078C9CAB1E36591D77 /* DebugUnitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugUnitTests.swift; sourceTree = "<group>"; };
+		EDFB6B47D071491D48773D11 /* LanguageServerCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageServerCatalog.swift; sourceTree = "<group>"; };
 		EE4759127F2398D9F3A5BDEE /* TestRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestRunner.swift; sourceTree = "<group>"; };
 		EF0D35605E0A04A9ED0C552E /* LanguageServerManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageServerManagement.swift; sourceTree = "<group>"; };
 		EF70B617F3A8DE9568289F77 /* LaunchPlanner+Languages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LaunchPlanner+Languages.swift"; sourceTree = "<group>"; };
@@ -291,6 +297,8 @@
 				E6266F62C5EAE0AABF25B348 /* JSONRPC.swift */,
 				569D0633200B747F2461EAC5 /* JSONValue.swift */,
 				3AA94315B61DB69E9DFE40C5 /* Language.swift */,
+				EDFB6B47D071491D48773D11 /* LanguageServerCatalog.swift */,
+				EBDB59477A6B656A8386ADEF /* LanguageServerCommands.swift */,
 				EF0D35605E0A04A9ED0C552E /* LanguageServerManagement.swift */,
 				75A06FF15BFEABAE22DCCA43 /* LSPClient.swift */,
 				2FFF1267C1D0A500A76DFE66 /* MessageFraming.swift */,
@@ -404,6 +412,7 @@
 				93C37ABE8720F04CA0ED207F /* FeatureEndToEndTests.swift */,
 				693B0CAE3D43F7ABFE20ABF1 /* FeatureUnitTests.swift */,
 				106963EF64EEADCB35776568 /* FramingTests.swift */,
+				A05E8771E6EAD8E97682B85B /* LanguageServerCommandTests.swift */,
 				AA5A5B20B6B08E8C975B9F1B /* LanguageServerManagementTests.swift */,
 				14280A0481DFDB45F5BB8A53 /* LanguageUnitTests.swift */,
 				7012B98A17E5ADC1E6FF886E /* TestingUnitTests.swift */,
@@ -667,6 +676,7 @@
 				F39FEF493468F6805606046D /* FeatureEndToEndTests.swift in Sources */,
 				CF36B063E55F15AE911C43C9 /* FeatureUnitTests.swift in Sources */,
 				A0A663AA2AEDF7A5DF720BBC /* FramingTests.swift in Sources */,
+				669266F3640667E7C611E6DB /* LanguageServerCommandTests.swift in Sources */,
 				15B38B169FEBAD236345B587 /* LanguageServerManagementTests.swift in Sources */,
 				656D6AD37EC294447D7170A9 /* LanguageUnitTests.swift in Sources */,
 				3AFB354B039041A72ECBA6C0 /* TestRunEndToEndTests.swift in Sources */,
@@ -720,6 +730,8 @@
 				64E7EE4E1FCBAEBD7C1BEFD2 /* KotlinProject.swift in Sources */,
 				DFE171A5AA3493B2BEBC8297 /* LSPClient.swift in Sources */,
 				2413A7FC8429B94C1F447916 /* Language.swift in Sources */,
+				D7099ED5077A059D794C42FC /* LanguageServerCatalog.swift in Sources */,
+				F6862C5C6CAFC3D88FC63578 /* LanguageServerCommands.swift in Sources */,
 				FEF85C1E7D1BCB7D4BC1507C /* LanguageServerManagement.swift in Sources */,
 				1DE05436767846A88EEB05E7 /* LaunchPlanner+Languages.swift in Sources */,
 				455470A7982A44D72424A57A /* LaunchPlanner.swift in Sources */,

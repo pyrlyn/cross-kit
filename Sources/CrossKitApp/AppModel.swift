@@ -9,11 +9,16 @@ final class AppModel: ObservableObject {
     let settings = SettingsStore.shared()
     let locator = ServerLocator()
     let manager: ServerManager
+    let languageServerCommands: LanguageServerCommandService
     let handler: BridgeHandler
     private var server: BridgeServer?
 
     @Published var statuses: [Language: ServerStatus] = [:]
     @Published var detectedPaths: [Language: [String]] = [:]
+    @Published var languageServerInventory: [Language: LanguageServerInventory] = [:]
+    @Published private var pendingLanguageEnablement: [Language: Bool] = [:]
+    private var enablementTasks: [Language: Task<Void, Never>] = [:]
+    private var enablementTokens: [Language: UUID] = [:]
     @Published var bridgeError: String?
     @Published var testRuns: [TestRunResult] = []
     @Published var testTools: [Language: [(tool: String, path: String?)]] = [:]
@@ -37,6 +42,8 @@ final class AppModel: ObservableObject {
 
     private init() {
         manager = ServerManager(settings: settings, locator: locator)
+        languageServerCommands = LanguageServerCommandService(manager: LanguageServerManagement(
+            settings: settings, discovery: LanguageServerDiscovery(locator: locator)))
         handler = BridgeHandler(manager: manager, settings: settings)
         handler.documentResolver = { request, language in XcodeDocumentLocator.resolve(request, language: language) }
         handler.openLocation = { location in XcodeDocumentLocator.open(location) }
@@ -95,6 +102,14 @@ final class AppModel: ObservableObject {
             debugTools[language] = debuggers.describe(language)
         }
         launchConfigurations = settings.launchConfigurations().sorted { $0.id < $1.id }
+        refreshLanguageServerInventory()
+    }
+
+    func refreshLanguageServerInventory() {
+        Task {
+            let result = await languageServerCommands.execute(.list)
+            languageServerInventory = Dictionary(uniqueKeysWithValues: result.inventory.map { ($0.language, $0) })
+        }
     }
 
     // MARK: Tests
@@ -160,12 +175,24 @@ final class AppModel: ObservableObject {
 
     func enabledBinding(_ language: Language) -> Binding<Bool> {
         Binding(
-            get: { self.settings.isEnabled(language) },
+            get: { self.pendingLanguageEnablement[language] ?? self.settings.isEnabled(language) },
             set: { enabled in
-                self.objectWillChange.send()
-                self.settings.setEnabled(enabled, for: language)
-                let manager = self.manager
-                Task { await manager.stop(language) }
+                let previous = self.enablementTasks[language]
+                let token = UUID()
+                self.enablementTokens[language] = token
+                self.pendingLanguageEnablement[language] = enabled
+                // Serialize rapid changes per language so a delayed actor
+                // call cannot leave the persisted preference out of order.
+                self.enablementTasks[language] = Task {
+                    await previous?.value
+                    let result = await self.languageServerCommands.execute(enabled ? .enable(language) : .disable(language))
+                    await self.manager.stop(language)
+                    guard self.enablementTokens[language] == token else { return }
+                    self.languageServerInventory[language] = result.inventory.first
+                    self.pendingLanguageEnablement[language] = nil
+                    self.enablementTokens[language] = nil
+                    self.enablementTasks[language] = nil
+                }
             })
     }
 
@@ -190,6 +217,7 @@ final class AppModel: ObservableObject {
     func setCustomPath(_ path: String?, for language: Language) {
         objectWillChange.send()
         settings.setCustomServerPath(path, for: language)
+        refreshLanguageServerInventory()
         restart(language)
     }
 

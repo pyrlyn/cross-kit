@@ -68,10 +68,13 @@ public struct LanguageServerRelease: Equatable, Codable, Sendable {
 public struct LanguageServerRegistry: Sendable {
     public let providers: [LanguageServerProvider]
     public let releases: [LanguageServerRelease]
+    public let releaseMetadata: [LanguageServerReleaseMetadata]
 
-    public init(providers: [LanguageServerProvider], releases: [LanguageServerRelease] = []) {
+    public init(providers: [LanguageServerProvider], releases: [LanguageServerRelease] = [],
+                releaseMetadata: [LanguageServerReleaseMetadata] = []) {
         self.providers = providers
         self.releases = releases
+        self.releaseMetadata = releaseMetadata
     }
 
     public static let builtin = LanguageServerRegistry(providers: [
@@ -90,7 +93,7 @@ public struct LanguageServerRegistry: Sendable {
               upstream: URL(string: "https://github.com/microsoft/typescript-go")!),
         .init(id: .wat, languages: [.wasm], executableNames: ["wat_server"],
               upstream: URL(string: "https://github.com/g-plane/wasm-language-tools")!)
-    ])
+    ], releaseMetadata: LanguageServerReleaseMetadata.builtin)
 
     public func providers(for language: Language) -> [LanguageServerProvider] {
         providers.filter { $0.languages.contains(language) }
@@ -168,6 +171,7 @@ public struct LanguageServerInventory: Equatable, Codable, Sendable {
     public let origin: Origin?
     public let prerequisites: [ServerPrerequisite: PrerequisiteAvailability]
     public let hasReviewedRelease: Bool
+    public let releaseMetadata: [LanguageServerReleaseMetadata]
     /// Cached process state written by the existing host; not a liveness probe.
     public let lastKnownProcessStatus: ServerStatus
 }
@@ -234,6 +238,10 @@ public actor LanguageServerManagement {
             .init(language: language, state: state, provider: provider?.id, path: path?.path, origin: origin,
                   prerequisites: state == .disabled ? [:] : requirements(provider),
                   hasReviewedRelease: provider.map { !releases($0.id).isEmpty } ?? false,
+                  releaseMetadata: registry.releaseMetadata.filter { metadata in
+                      providers.contains(where: { $0.id == metadata.provider }) &&
+                        (metadata.architecture == nil || metadata.architecture == architecture)
+                  },
                   lastKnownProcessStatus: settings.status(for: language))
         }
         guard settings.isEnabled(language) else { return result(.disabled, provider: preferred) }
