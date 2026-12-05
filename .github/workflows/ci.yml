@@ -48,8 +48,8 @@ jobs:
           rustup run "$(rustup show active-toolchain | awk '{print $1}')" rust-analyzer --version
       - name: Test version planning
         run: python3 -B scripts/test_release_version.py
-      - name: Test
-        run: scripts/test.sh -parallel-testing-enabled NO
+      - name: Test CLI lifecycle (disposable HOME, no real registry)
+        run: scripts/test-crosskit-cli.sh
       - name: Build universal Release
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
@@ -59,6 +59,13 @@ jobs:
         run: |
           app="$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
           scripts/verify-bundle.sh "$app"
+      - name: Test real PlugInKit registry (disposable PR runner, no host launch)
+        if: github.event_name == 'pull_request'
+        run: scripts/test-pluginkit-hosted.sh
+      # Run Swift tests after the PR registry probe: their Debug bundle is a
+      # second instance of the same extension ID and Xcode can auto-register it.
+      - name: Test
+        run: scripts/test.sh -parallel-testing-enabled NO
       # Do not expose organization signing credentials to pull-request code.
       # A main push or manual run on main signs the actual tested build.
       - name: Developer ID sign

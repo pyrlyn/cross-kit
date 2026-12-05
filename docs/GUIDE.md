@@ -83,7 +83,14 @@ xcode-select --install                      # lldb / lldb-dap if Xcode is not in
 
 ## 3. Installation
 
-1. Build CrossKit (see the README) and copy `CrossKit.app` to `/Applications`.
+For a published signed release, run `./scripts/crosskit install --enable --open` from the
+repository, or `crosskit install --enable --open` after putting the CLI on your PATH.
+See the [README](../README.md#install-and-manage-from-the-terminal) for verification, updates,
+dry runs and `crosskit uninstall`. PlugInKit registration/election is not a guarantee of host
+activation. If macOS still requires approval, follow the manual steps below.
+
+1. Open the CLI's `~/Applications/CrossKit.app`, or build CrossKit (see the README) and copy
+   the manual build to `/Applications`.
 2. Open CrossKit.app once. A `</>` icon appears in the menu bar.
 3. Open **System Settings › General › Login Items & Extensions › Xcode Source Editor** and turn on **CrossKit**. The **Open Extensions Settings…** button in CrossKit's settings window opens that pane.
 4. Restart Xcode. The commands appear under **Editor › CrossKit**.

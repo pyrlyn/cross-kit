@@ -27,3 +27,19 @@ scripts/test.sh
 * **Coverage end-to-end tests** (`CoverageEndToEndTests`): **Run Tests with Coverage** for a CMake/C++ project (llvm-cov), TypeScript and JavaScript (node:test, V8 LCOV), and WebAssembly (instrumented WAT through the Node.js harness), plus the inspection tabs of every new language.
 * The LSP, test-running and debugging end-to-end suites also cover clangd, typescript-language-server (JS and TS), wat_server, CTest, node:test, Vitest, wasmtime, the Node.js harness, `.wast`, lldb-dap for C++ files and CTest tests, and the Node.js inspector for JavaScript, TypeScript, Vitest, and WebAssembly.
 * **Test-running end-to-end tests** (`TestRunEndToEndTests`), one per language: a temporary project with one passing and one failing test is run through the bridge with **Run Tests in File** and **Run Test at Cursor**, checking statuses, failure output, `file:line` links, and markers. Each test skips if its toolchain is missing. The Kotlin test passes `--offline` when JUnit is already in the Gradle cache.
+
+### Installer registry integration
+
+The PR CI job tests the real macOS PlugInKit API on its disposable hosted runner using the
+locally built ad-hoc CrossKit bundle, not a downloadable release and not organization signing
+credentials. The test rejects a production-trusted distribution fixture, verifies the exact
+physical path, observes the current-user use/default elections and removes the matching registry
+record. It does not launch Xcode or CrossKit, alter OS security, or establish host eligibility.
+
+For release acceptance on a clean interactive macOS user profile, install the published signed
+release with `crosskit install --enable --open`, review any macOS approval prompts, check
+`crosskit status`, and restart Xcode. Open a source file, verify **Editor > CrossKit** commands
+appear and run one command. If macOS requires the manual extension switch, enable it in System
+Settings and repeat. Quit both apps and run `crosskit uninstall`; check that the managed app and
+its exact extension record disappear while settings remain. This interactive acceptance check
+is separate from the hosted registry test.
