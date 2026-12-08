@@ -1,4 +1,4 @@
 min_version = "2026.11.14"
 
 [tools]
-xcodegen = "2.46.0"
+xcodegen = "2.49.0"
