@@ -1,9 +1,16 @@
+---
+title: WAT provider staging gate
+tags:
+  - cross-kit
+  - spec
+---
+
 # WAT provider: consent-bound verified-byte staging gate (#16)
 
 The first direct provider candidate is the pinned
 [g-plane wasm-language-tools v0.12.0](https://github.com/g-plane/wasm-language-tools/releases/tag/v0.12.0)
 macOS archive. Its exact publisher GitHub asset SHA-256 and byte size are
-already recorded in the [provider metadata](lsp-provider-metadata.md).
+already recorded in the [[lsp-provider-metadata|provider metadata]].
 This slice creates an internal **staging-only** API, not automatic
 installation or promotion to the reviewed executable install catalog.
 

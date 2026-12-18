@@ -1,3 +1,10 @@
+---
+title: Settings and language servers
+tags:
+  - cross-kit
+  - guide
+---
+
 # Settings and language servers
 
 

@@ -1,3 +1,10 @@
+---
+title: "Testing, debugging and previews"
+tags:
+  - cross-kit
+  - reference
+---
+
 # Testing, debugging and previews
 
 
@@ -34,4 +41,4 @@ The host app's **Debugger** window shows sessions with Continue / Step Over / St
 * **Compose previews:** CrossKit finds `@Preview` functions, compiles the module's JVM target, and renders each preview headless with Compose Desktop's `ImageComposeScene` through a tiny renderer compiled once with `javac`. PNGs go to `~/Library/Caches/CrossKit/Preview`; the **Preview** window shows them, highlights the one at the cursor, and re-renders on save.
 * **Inline annotations:** lenses above declarations, inlay hints above the line or at its end, and ErrorLens at the end of the line, as `// [CrossKit]` comments. Each kind can be turned off per language; refreshing replaces instead of duplicating, and lines that end inside a multi-line string or comment get their annotation above instead.
 
-See [docs/GUIDE.md](docs/GUIDE.md) for the detailed user guide.
+See [[GUIDE]] for the detailed user guide.

@@ -5,3 +5,5 @@ xcuserdata/
 .DS_Store
 *.xcresult
 __pycache__/
+.obsidian/workspace*.json
+.obsidian/cache

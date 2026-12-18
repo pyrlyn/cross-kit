@@ -1,3 +1,10 @@
+---
+title: Language server management core
+tags:
+  - cross-kit
+  - spec
+---
+
 # Language server management core (first slice, #16)
 
 This first additive layer supplies a shared offline management model for

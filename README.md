@@ -132,6 +132,8 @@ if `~/.local/bin` is on PATH). The script does not edit shell profiles.
 
 ## Documentation
 
+The documentation is an Obsidian vault that starts at [docs/Home.md](docs/Home.md).
+
 A detailed user guide is in [docs/GUIDE.md](docs/GUIDE.md). The README sections that used to follow are now:
 
 - [Settings and language servers](docs/settings-and-language-servers.md)
