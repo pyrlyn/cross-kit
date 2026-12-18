@@ -59,7 +59,13 @@ public enum JSONValue: Codable, Equatable, Sendable {
 
     public var stringValue: String? { if case .string(let v) = self { return v }; return nil }
     public var doubleValue: Double? { if case .number(let v) = self { return v }; return nil }
-    public var intValue: Int? { doubleValue.map { Int($0) } }
+    /// Integer value, truncated toward zero.
+    /// nil when the number is outside the range of Int (Int(Double) would trap on such malformed
+    /// input from a language server or debug adapter).
+    public var intValue: Int? {
+        guard let value = doubleValue else { return nil }
+        return Int(exactly: value.rounded(.towardZero))
+    }
     public var boolValue: Bool? { if case .bool(let v) = self { return v }; return nil }
     public var arrayValue: [JSONValue]? { if case .array(let v) = self { return v }; return nil }
     public var objectValue: [String: JSONValue]? { if case .object(let v) = self { return v }; return nil }

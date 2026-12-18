@@ -221,6 +221,11 @@ public struct WasmBinary: Equatable, Sendable {
                     let bodyOffset = s.pos
                     let bodySize = try s.u32()
                     let bodyStart = s.pos
+                    // The body must lie inside its code section, otherwise the reader could run
+                    // past the end of the file.
+                    guard bodySize <= s.end - bodyStart else {
+                        throw ParseError.truncated(bodyStart)
+                    }
                     var b = Reader(bytes: bytes, pos: bodyStart, end: bodyStart + bodySize)
                     for _ in 0..<(try b.u32()) { _ = try b.u32(); _ = try b.byte() }
                     let typeIndex = i < functionTypes.count ? functionTypes[i] : 0
