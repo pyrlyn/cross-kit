@@ -184,6 +184,23 @@ final class LanguageUnitTests: XCTestCase {
         XCTAssertEqual(text.filter { $0 == "(" }.count, text.filter { $0 == ")" }.count)
     }
 
+    func testWasmBinaryRejectsFunctionBodyPastCodeSection() throws {
+        // Code section with one body whose declared size (1000) extends past the section and file.
+        let truncated: [UInt8] = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+                                 0x0A, 0x04, 0x01, 0xE8, 0x07, 0x05]
+        XCTAssertThrowsError(try WasmBinary.parse(Data(truncated))) { error in
+            XCTAssertEqual(error as? WasmBinary.ParseError, .truncated(13))
+        }
+        // Body declares 4 bytes but the code section ends after 2 body bytes.
+        let pastSection: [UInt8] = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+                                    0x0A, 0x03, 0x01, 0x04, 0x00, 0x00, 0x00, 0x0B]
+        XCTAssertThrowsError(try WasmBinary.parse(Data(pastSection)))
+        // A well-formed body that ends exactly at the end of the code section still parses.
+        let exact: [UInt8] = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+                              0x0A, 0x06, 0x01, 0x04, 0x00, 0x41, 0x2A, 0x0B]
+        XCTAssertEqual(try WasmBinary.parse(Data(exact)).functions.count, 1)
+    }
+
     func testWasmBinaryParsesMinimalModule() throws {
         let bytes: [UInt8] = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
                               0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7F,

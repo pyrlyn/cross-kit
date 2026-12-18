@@ -104,6 +104,23 @@ final class RPCMessageTests: XCTestCase {
         XCTAssertEqual(value["a"]?[1]?.doubleValue, 2.5)
         XCTAssertEqual(value["a"]?[3]?.boolValue, true)
     }
+
+    func testIntValueRejectsNumbersOutsideIntRange() throws {
+        XCTAssertEqual(JSONValue.number(1.5).intValue, 1)
+        XCTAssertEqual(JSONValue.number(-1.5).intValue, -1)
+        XCTAssertEqual(JSONValue.number(Double(Int.min)).intValue, Int.min)
+        XCTAssertEqual(JSONValue.number(9_007_199_254_740_991).intValue, 9_007_199_254_740_991)
+        for literal in ["1e20", "-1e20", "9223372036854775808", "1e308"] {
+            let value = try JSONValue.decode(Data(literal.utf8))
+            XCTAssertNil(value.intValue, literal)
+        }
+        // A response id or position outside the Int range must not crash the reader.
+        let message = try RPCMessage.parse(Data(#"{"id": 1e20, "result": null}"#.utf8))
+        XCTAssertEqual(message, .response(id: .number(1e20), result: .null, error: nil))
+        let big: JSONValue = ["start": ["line": 1e19, "character": 0],
+                              "end": ["line": 0, "character": 0]]
+        XCTAssertNil(LSPConvert.range(big))
+    }
 }
 
 final class LSPConvertTests: XCTestCase {
