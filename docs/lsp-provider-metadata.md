@@ -1,6 +1,13 @@
+---
+title: LSP provider metadata and shared command surface
+tags:
+  - cross-kit
+  - spec
+---
+
 # LSP provider metadata and shared command surface (#16)
 
-Follow-up to [offline core](lsp-manager-core.md). This slice connects the
+Follow-up to [[lsp-manager-core|offline core]]. This slice connects the
 shared command service to Settings inventory/enablement and adds a strict
 parser for arguments after the future canonical `crosskit lsp` entrypoint.
 It does not yet wire the executable launcher (separate #17), install/uninstall,

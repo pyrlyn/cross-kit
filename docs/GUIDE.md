@@ -1,3 +1,10 @@
+---
+title: CrossKit User Guide
+tags:
+  - cross-kit
+  - guide
+---
+
 # CrossKit User Guide
 
 This guide explains how to install, configure, and use CrossKit day to day: language features, running tests, debugging, building and running programs, Kotlin JVM and Native targets, Compose previews, and inline annotations (Code Lens, inlay hints, ErrorLens) for Kotlin, Zig, Rust, C++, JavaScript, TypeScript, and WebAssembly from Xcode. C++, JavaScript/TypeScript, and WebAssembly have their own chapter, [C++, JavaScript, TypeScript, and WebAssembly](#19-c-javascript-typescript-and-webassembly), which also covers code coverage and file inspections. For architecture and build details, see the [README](../README.md).
