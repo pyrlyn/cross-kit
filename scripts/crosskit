@@ -199,11 +199,18 @@ manual_enable() {
 }
 
 register_extension() {
-  if ! plugin_command -a "$extension" || ! read_matches || [[ "$exact_matches" != 1 ]]; then
-    echo "CrossKit: PlugInKit registration not confirmed; macOS may discover the app after first launch." >&2
-    return 1
-  fi
-  echo "Registered CrossKit's exact extension path in the current user's PlugInKit registry."
+  # On a first install LaunchServices may not know the containing app yet, and
+  # PlugInKit silently drops the extension; adding it again a moment later works.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    [[ "$attempt" == 1 ]] || sleep 1
+    if plugin_command -a "$extension" && read_matches && [[ "$exact_matches" == 1 ]]; then
+      echo "Registered CrossKit's exact extension path in the current user's PlugInKit registry."
+      return
+    fi
+  done
+  echo "CrossKit: PlugInKit registration not confirmed; macOS may discover the app after first launch." >&2
+  return 1
 }
 enable_extension() {
   # User elections are per identifier, including duplicate copies. Do not
