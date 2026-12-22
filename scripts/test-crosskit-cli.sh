@@ -24,7 +24,11 @@ download_release() {
 plugin_command() {
   local registry="$HOME/plugin-registry" events="$HOME/plugin-events"
   case "$1" in
-    -a) printf '%s\n' "$2" > "$registry"; echo add >> "$events" ;;
+    -a)
+      echo add >> "$events"
+      # First install: PlugInKit accepts the call but drops the extension.
+      if [[ -f "$HOME/drop-next-add" ]]; then rm "$HOME/drop-next-add"; return; fi
+      printf '%s\n' "$2" > "$registry" ;;
     -r) [[ "$(cat "$registry")" = "$2" ]] || return 1; rm "$registry"; echo remove >> "$events" ;;
     -e) touch "$HOME/elected"; echo election >> "$events" ;;
     -m)
@@ -93,6 +97,13 @@ run uninstall
 [[ ! -e "$app" && ! -e "$receipt" && "$(cat "$settings")" = keep ]]
 grep -Fxq remove "$home/plugin-events"
 run uninstall
+rm "$home/plugin-events"
+touch "$home/drop-next-add"
+run install > "$root/retry.log"
+grep -Fq "Registered CrossKit's exact extension path" "$root/retry.log"
+[[ "$(cat "$home/plugin-events")" = $'add\nadd' ]]
+run uninstall
+echo "PASS registration retried after a dropped first add"
 echo "PASS exact unregistration, removal, preserved settings, idempotent uninstall"
 
 mkdir -p "$app/Contents/MacOS"
