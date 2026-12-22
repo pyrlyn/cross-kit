@@ -122,7 +122,7 @@ public enum WasmHarness {
             let json = Data(line[range.upperBound...].utf8)
             guard let value = try? JSONDecoder().decode(JSONValue.self, from: json) else { continue }
             if case .object(let counters)? = value["coverage"] {
-                for (name, count) in counters { parsed.counters[name] = Int(count.doubleValue ?? 0) }
+                for (name, count) in counters { parsed.counters[name] = count.intValue ?? 0 }
                 continue
             }
             guard let name = value["name"]?.stringValue else { continue }
