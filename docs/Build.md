@@ -17,14 +17,14 @@ How to build, sign and test CrossKit, and what CI does. Installing a published r
 | Xcode | 16 or later | [README](../README.md#build) |
 | macOS deployment target | 14.0 | [project.yml](../project.yml) |
 | Swift language mode | 5 | [project.yml](../project.yml) (`SWIFT_VERSION`) |
-| XcodeGen | 2.49.0 | [.mise.toml](../.mise.toml) |
+| XcodeGen | 2.49.1 | [.mise.toml](../.mise.toml) |
 | Python 3 | system | used by the release and probe scripts |
 
 The project file `CrossKit.xcodeproj` is generated from `project.yml` and committed, so XcodeGen
 is only needed after changing `project.yml`.
 
 > [!warning]
-> `.mise.toml` pins XcodeGen 2.49.0, but [scripts/generate.sh](../scripts/generate.sh) runs
+> `.mise.toml` pins XcodeGen 2.49.1, but [scripts/generate.sh](../scripts/generate.sh) runs
 > `mise exec xcodegen@2.46.0` when mise is installed, and the comment at the top of
 > `project.yml` also names 2.46.
 
