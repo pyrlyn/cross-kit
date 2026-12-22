@@ -414,3 +414,36 @@ final class TestMarkerEngineTests: XCTestCase {
         XCTAssertFalse(EditorCommandEngine.isTestMarker("// [CrossKit] error: x"))
     }
 }
+
+final class OutputBufferTests: XCTestCase {
+    func testLineOfOneStreamIsNotSplitByTheOther() {
+        let buffer = OutputBuffer(limit: 1024)
+        buffer.append(Data("    Finished".utf8), from: .stderr)
+        buffer.append(Data("{\"reason\":\"compiler-artifact\"}\n".utf8), from: .stdout)
+        buffer.append(Data(" `dev` profile\n".utf8), from: .stderr)
+        XCTAssertEqual(buffer.string, "{\"reason\":\"compiler-artifact\"}\n    Finished `dev` profile\n")
+    }
+
+    func testUnfinishedLastLinesAreKept() {
+        let buffer = OutputBuffer(limit: 1024)
+        buffer.append(Data("one\ntwo".utf8), from: .stdout)
+        buffer.append(Data("warning".utf8), from: .stderr)
+        XCTAssertEqual(buffer.string, "one\ntwo\nwarning")
+    }
+
+    func testOutputOverTheLimitIsTruncated() {
+        let buffer = OutputBuffer(limit: 4)
+        buffer.append(Data("abcdefgh".utf8), from: .stdout)
+        XCTAssertEqual(buffer.string, "abcd\n… output truncated …")
+        let lines = OutputBuffer(limit: 4)
+        lines.append(Data("abc\ndef\n".utf8), from: .stdout)
+        XCTAssertEqual(lines.string, "abc\n\n… output truncated …")
+    }
+
+    func testCargoArtifactIsFoundWhenStderrArrivesInPieces() async throws {
+        let json = #"{"reason":"compiler-artifact","target":{"name":"sample"},"profile":{"test":false},"executable":"/x/sample"}"#
+        let script = "printf '    Finished' >&2; sleep 0.2; printf '%s\\n' '\(json)'; sleep 0.2; printf ' dev\\n' >&2"
+        let outcome = try await TestExecutor.run(executable: "/bin/sh", arguments: ["-c", script], workingDirectory: "/", timeout: 20)
+        XCTAssertEqual(LaunchPlanner.cargoExecutable(fromJSONLines: outcome.output, target: "sample", test: false, sourceFile: nil), "/x/sample")
+    }
+}

@@ -333,8 +333,8 @@ public enum TestExecutor {
         let process = try ChildProcess(
             executable: command.executable, arguments: command.arguments, environment: command.environment,
             currentDirectory: command.workingDirectory,
-            onStdout: { data in if data.isEmpty { streamsClosed.leave() } else { buffer.append(data) } },
-            onStderr: { data in if data.isEmpty { streamsClosed.leave() } else { buffer.append(data) } },
+            onStdout: { data in if data.isEmpty { streamsClosed.leave() } else { buffer.append(data, from: .stdout) } },
+            onStderr: { data in if data.isEmpty { streamsClosed.leave() } else { buffer.append(data, from: .stderr) } },
             onExit: { _ in })
         process.closeStdin()
         let finished: Bool = await withCheckedContinuation { continuation in
@@ -353,16 +353,35 @@ public enum TestExecutor {
     }
 }
 
+/// Merges stdout and stderr line by line: a tool may write one line in several chunks (cargo writes
+/// "    Finished" and the rest separately), and a line of the other stream must not land in between.
 final class OutputBuffer: @unchecked Sendable {
+    enum Stream { case stdout, stderr }
+
     private let lock = NSLock()
     private var data = Data()
+    private var partial: [Stream: Data] = [:]
     private let limit: Int
     private var truncated = false
 
     init(limit: Int) { self.limit = limit }
 
-    func append(_ chunk: Data) {
+    func append(_ chunk: Data, from stream: Stream) {
         lock.lock(); defer { lock.unlock() }
+        let start = chunk.startIndex
+        let end = chunk.lastIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? start
+        if end > start {
+            commit(partial.removeValue(forKey: stream) ?? Data())
+            commit(chunk[start..<end])
+        }
+        partial[stream, default: Data()].append(chunk[end...])
+        if let line = partial[stream], line.count > limit {
+            partial[stream] = nil
+            commit(line)
+        }
+    }
+
+    private func commit(_ chunk: Data) {
         if data.count + chunk.count > limit {
             data.append(chunk.prefix(max(0, limit - data.count)))
             truncated = true
@@ -371,10 +390,20 @@ final class OutputBuffer: @unchecked Sendable {
         }
     }
 
+    /// Everything received so far, unfinished last lines included.
     var string: String {
         lock.lock(); defer { lock.unlock() }
-        let text = String(decoding: data, as: UTF8.self)
-        return truncated ? text + "\n… output truncated …" : text
+        var all = data
+        var cut = truncated
+        for stream in [Stream.stdout, .stderr] {
+            guard let line = partial[stream], !line.isEmpty else { continue }
+            if let last = all.last, last != UInt8(ascii: "\n") { all.append(UInt8(ascii: "\n")) }
+            let room = max(0, limit - all.count)
+            cut = cut || line.count > room
+            all.append(line.prefix(room))
+        }
+        let text = String(decoding: all, as: UTF8.self)
+        return cut ? text + "\n… output truncated …" : text
     }
 }
 
