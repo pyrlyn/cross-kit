@@ -1,7 +1,12 @@
+# Order: the version tests on Linux, then the macOS build and tests, then the WAT probe; a failure
+# stops the rest. A pull request starts CI once, when it is opened or marked ready for review; drafts
+# and later pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the
+# last commit (ci-command.yml); `manual-result` then copies the result to that commit.
 name: CI
 
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -22,12 +27,42 @@ on:
 permissions:
   contents: read
 
+# A pull request and the manual runs on its branch share a group, so a new run replaces the old one.
 concurrency:
-  group: crosskit-ci-${{ github.ref }}-${{ inputs.release_version || 'regular' }}
+  group: crosskit-ci-${{ github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}-${{ inputs.release_version || 'regular' }}
   cancel-in-progress: ${{ !inputs.release_version }}
 
 jobs:
+  checks:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      wat: ${{ steps.wat.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test version planning
+        run: python3 -B scripts/test_release_version.py
+      - name: Check whether the branch changes the WAT staging code
+        id: wat
+        if: github.event_name != 'push' && !inputs.release_version
+        env:
+          BASE: ${{ github.base_ref || github.event.repository.default_branch }}
+        run: |
+          changed="$(git diff --name-only "origin/$BASE...HEAD" -- \
+            Sources/CrossKitCore/WATArtifactStaging.swift \
+            Sources/CrossKitCore/LanguageServerCatalog.swift \
+            Tests/CrossKitCoreTests/WATArtifactStagingTests.swift \
+            scripts/probe-wat-artifact.py \
+            .github/workflows/lsp-wat-probe.yml)"
+          printf '%s\n' "$changed"
+          echo "changed=$([[ -n "$changed" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: checks
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -46,8 +81,6 @@ jobs:
           # The hosted rustup shim alone is not a usable language server.
           rustup component add rust-analyzer
           rustup run "$(rustup show active-toolchain | awk '{print $1}')" rust-analyzer --version
-      - name: Test version planning
-        run: python3 -B scripts/test_release_version.py
       - name: Test CLI lifecycle (disposable HOME, no real registry)
         run: scripts/test-crosskit-cli.sh
       - name: Build universal Release
@@ -59,8 +92,9 @@ jobs:
         run: |
           app="$RUNNER_TEMP/CrossKitBuild/Build/Products/Release/CrossKit.app"
           scripts/verify-bundle.sh "$app"
+      # A `/ci` comment starts a manual run on the branch of the pull request.
       - name: Test real PlugInKit registry (disposable PR runner, no host launch)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
         run: scripts/test-pluginkit-hosted.sh
       # Run Swift tests after the PR registry probe: their Debug bundle is a
       # second instance of the same extension ID and Xcode can auto-register it.
@@ -97,3 +131,19 @@ jobs:
           path: ${{ runner.temp }}/dist
           if-no-files-found: error
           retention-days: 14
+
+  wat-probe:
+    name: LSP WAT artifact probe
+    needs: [checks, build]
+    if: needs.checks.outputs.wat == 'true'
+    uses: ./.github/workflows/lsp-wat-probe.yml
+
+  manual-result:
+    name: manual result
+    needs: [checks, build, wat-probe]
+    if: always() && github.event_name == 'workflow_dispatch' && !inputs.release_version
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
