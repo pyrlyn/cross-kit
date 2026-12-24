@@ -1,13 +1,9 @@
 name: LSP WAT artifact probe
 
+# ci.yml calls this last when the pull request changes the WAT staging code; the job `checks` there
+# has the list of files.
 on:
-  pull_request:
-    paths:
-      - 'Sources/CrossKitCore/WATArtifactStaging.swift'
-      - 'Sources/CrossKitCore/LanguageServerCatalog.swift'
-      - 'Tests/CrossKitCoreTests/WATArtifactStagingTests.swift'
-      - 'scripts/probe-wat-artifact.py'
-      - '.github/workflows/lsp-wat-probe.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:

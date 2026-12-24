@@ -1,8 +1,11 @@
 #!/bin/bash
 # Real PlugInKit API integration using only a disposable GitHub-hosted PR runner.
+# A `/ci` comment on a pull request starts a manual run on its branch, never on main.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted &&
-   "${GITHUB_EVENT_NAME:-}" = pull_request && "$(uname -s)" = Darwin && "$(id -u)" != 0 ]] || {
+   ( "${GITHUB_EVENT_NAME:-}" = pull_request ||
+     ( "${GITHUB_EVENT_NAME:-}" = workflow_dispatch && "${GITHUB_REF:-}" != refs/heads/main ) ) &&
+   "$(uname -s)" = Darwin && "$(id -u)" != 0 ]] || {
   echo "This registry-mutating test must run on a disposable GitHub-hosted macOS PR runner." >&2
   exit 1
 }

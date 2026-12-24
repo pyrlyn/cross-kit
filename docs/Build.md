@@ -90,7 +90,8 @@ scripts/test-crosskit-cli.sh                 # installer lifecycle in a disposab
 ```
 
 `scripts/test-pluginkit-hosted.sh` changes the real PlugInKit registry and exits with an error
-unless it runs on a GitHub-hosted macOS pull-request runner.
+unless it runs on a GitHub-hosted macOS runner for a pull request or for a manual run on a branch
+other than `main`.
 
 The repository has no lint or format configuration.
 
@@ -100,18 +101,24 @@ Workflows are in [.github/workflows](../.github/workflows).
 
 ### CI (`ci.yml`)
 
-Runs on every pull request, on pushes to `main`, manually, and when called by the release
-workflow. One job on `macos-26`:
+Runs on pushes to `main`, manually, when called by the release workflow, and once per pull
+request, when it is opened or marked ready for review. Drafts and later pushes start nothing;
+comment `/ci` or `run ci` on the pull request to run it for the last commit.
+
+The jobs run one after another, and a failed one stops the rest. `checks` on Linux runs
+`scripts/test_release_version.py`. `build` on `macos-26`:
 
 1. Selects JDK 21 and adds the `rust-analyzer` rustup component for the end-to-end tests.
-2. Runs `scripts/test_release_version.py` and `scripts/test-crosskit-cli.sh`.
+2. Runs `scripts/test-crosskit-cli.sh`.
 3. Builds the universal Release app with `scripts/build-universal.sh` and checks it with
    `scripts/verify-bundle.sh`.
-4. On pull requests only, runs `scripts/test-pluginkit-hosted.sh`.
+4. For pull requests only (their manual runs too), runs `scripts/test-pluginkit-hosted.sh`.
 5. Runs `scripts/test.sh -parallel-testing-enabled NO`.
 6. On `main` only (never for pull requests), signs the tested build with the organization's
    Developer ID certificate through `scripts/ci-sign-bundle.sh`, zips it with a SHA-256
    checksum, and uploads it as the artifact `CrossKit-macos-universal-<commit>` (kept 14 days).
+
+Last comes the LSP WAT artifact probe below, if the pull request changes its files.
 
 The signed artifacts are not notarized.
 
@@ -129,9 +136,9 @@ Started by hand from `main`, with a `bump` input (`initial`, `major`, `minor`, `
 
 ### LSP WAT artifact probe (`lsp-wat-probe.yml`)
 
-Runs on pull requests that touch the WAT staging code, its tests, the catalog, the probe script
-or the workflow itself, and manually. It downloads the pinned `wat_server` archive with
-[scripts/probe-wat-artifact.py](../scripts/probe-wat-artifact.py), builds `CrossKitCore` and
+The CI workflow calls it for pull requests that touch the WAT staging code, its tests, the catalog,
+the probe script or the workflow itself. It can also be started manually. It downloads the pinned
+`wat_server` archive with [scripts/probe-wat-artifact.py](../scripts/probe-wat-artifact.py), builds `CrossKitCore` and
 `WATArtifactStagingTests` in a temporary Swift package, and requires the verified-asset line in
 the test log. The binary is never executed. Background is in [[lsp-wat-staging]].
 

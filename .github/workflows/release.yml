@@ -50,6 +50,10 @@ jobs:
           echo "Planned release: $tag at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
   build:
     needs: plan
+    # `manual-result` in ci.yml asks for statuses: write, although it is skipped here.
+    permissions:
+      contents: read
+      statuses: write
     uses: ./.github/workflows/ci.yml
     with:
       release_version: ${{ needs.plan.outputs.version }}
