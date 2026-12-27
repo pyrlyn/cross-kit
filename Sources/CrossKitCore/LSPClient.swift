@@ -254,7 +254,11 @@ public final class LSPClient: @unchecked Sendable {
         while true {
             let frame: Data?
             do { frame = try decoder.nextFrame() } catch {
+                // The stream cannot be resynchronised: every later read would fail the same way and
+                // each request would wait for its timeout. Stop the server so pending requests fail
+                // now and the server manager sees it terminate.
                 logHandler?("framing error: \(error)")
+                process.killGroup()
                 return
             }
             guard let frame else { return }
