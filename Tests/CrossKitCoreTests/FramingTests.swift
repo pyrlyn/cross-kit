@@ -156,4 +156,37 @@ final class LSPConvertTests: XCTestCase {
         XCTAssertEqual(LSPConvert.stripSnippet("x${1|one,two|}"), "xone")
         XCTAssertEqual(LSPConvert.stripSnippet("a\\$b$1"), "a$b")
     }
+
+    /// A server whose stdout is not LSP framing is stopped, so requests fail at once instead of
+    /// each waiting for its timeout.
+    func testLSPFramingErrorTerminatesTheServer() async throws {
+        let script = "printf 'not a header\\r\\n\\r\\n'; exec sleep 30"
+        let client = try LSPClient(language: .zig, executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", script],
+                                   environment: ["PATH": "/usr/bin:/bin"], root: FileManager.default.temporaryDirectory,
+                                   onTerminate: { _, _, _ in })
+        let started = Date()
+        do {
+            _ = try await client.request("test/ping", nil, timeout: 20)
+            XCTFail("expected the request to fail")
+        } catch {
+            // `.terminated` normally; a write that races the kill fails with a broken pipe instead.
+            if let lspError = error as? LSPError, case .timeout(_) = lspError { XCTFail("the request waited for its timeout") }
+            XCTAssertLessThan(Date().timeIntervalSince(started), 15, "\(error)")
+        }
+        await client.shutdown(timeout: 1)
+    }
+
+    func testDAPFramingErrorStopsTheAdapter() async throws {
+        let script = "printf 'not a header\\r\\n\\r\\n'; exec sleep 30"
+        let client = try DAPClient(executable: "/bin/sh", arguments: ["-c", script],
+                                   environment: ["PATH": "/usr/bin:/bin"], currentDirectory: nil)
+        let started = Date()
+        do {
+            try await client.request("initialize", timeout: 20)
+            XCTFail("expected the request to fail")
+        } catch {
+            XCTAssertLessThan(Date().timeIntervalSince(started), 15, "\(error)")
+        }
+        client.terminate()
+    }
 }

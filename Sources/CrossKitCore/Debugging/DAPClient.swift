@@ -66,13 +66,21 @@ public final class DAPClient: @unchecked Sendable {
     private func receive(_ data: Data) {
         if data.isEmpty { return }
         var messages: [JSONValue] = []
+        var broken = false
         lock.lock()
         decoder.append(data)
-        while let frame = try? decoder.nextFrame() {
-            if let value = try? JSONDecoder().decode(JSONValue.self, from: frame) { messages.append(value) }
+        do {
+            while let frame = try decoder.nextFrame() {
+                if let value = try? JSONDecoder().decode(JSONValue.self, from: frame) { messages.append(value) }
+            }
+        } catch {
+            broken = true
         }
         lock.unlock()
         for message in messages { dispatch(message) }
+        // A framing error cannot be recovered from; without this every request waits for its timeout.
+        // Stopping the adapter fails pending requests through `adapterExited`.
+        if broken { process.killGroup() }
     }
 
     private func dispatch(_ message: JSONValue) {
