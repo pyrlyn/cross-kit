@@ -36,6 +36,7 @@ This note is the map of the vault.
 
 - [[Build]]: toolchain, build, signing, scripts and what CI runs.
 - [[tests|Tests]]: what each test suite covers, and the installer registry check.
+- [[2026-12-27-review-notes|Review notes (Dec 27)]]: remarks from the third code review.
 
 ## Language server management (issue #16)
 
