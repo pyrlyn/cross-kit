@@ -90,14 +90,15 @@ xcode-select --install                      # lldb / lldb-dap if Xcode is not in
 
 ## 3. Installation
 
-For a published signed release, run `./scripts/crosskit install --enable --open` from the
+No stable release is published yet. For a development preview, use an available signed artifact from a successful [main-branch Actions run](https://github.com/pyrlyn/cross-kit/actions/workflows/ci.yml?query=branch%3Amain) or build from source ([[Build]]). Verify the checksum; CI artifacts expire and are not notarized. See [[Status]].
+
+Once a signed stable release is published, run `./scripts/crosskit install --enable --open` from the
 repository, or `crosskit install --enable --open` after putting the CLI on your PATH.
 See the [README](../README.md#install-and-manage-from-the-terminal) for verification, updates,
 dry runs and `crosskit uninstall`. PlugInKit registration/election is not a guarantee of host
 activation. If macOS still requires approval, follow the manual steps below.
 
-1. Open the CLI's `~/Applications/CrossKit.app`, or build CrossKit (see the README) and copy
-   the manual build to `/Applications`.
+1. After verifying and extracting a CI preview, or building CrossKit (see the README), copy the manual build to `/Applications`. For a future stable release installed by the CLI, open `~/Applications/CrossKit.app`.
 2. Open CrossKit.app once. A `</>` icon appears in the menu bar.
 3. Open **System Settings › General › Login Items & Extensions › Xcode Source Editor** and turn on **CrossKit**. The **Open Extensions Settings…** button in CrossKit's settings window opens that pane.
 4. Restart Xcode. The commands appear under **Editor › CrossKit**.
