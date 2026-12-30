@@ -3,7 +3,19 @@
 
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> CrossKit</h1>
 
-CrossKit is an Xcode Source Editor Extension that bridges Xcode to Language Server Protocol (LSP) servers for **Kotlin**, **Zig**, **Rust**, **C++**, **JavaScript**, **TypeScript**, and **WebAssembly** text:
+CrossKit is an Xcode Source Editor Extension that bridges Xcode to Language Server Protocol (LSP) servers for **Kotlin**, **Zig**, **Rust**, **C++**, **JavaScript**, **TypeScript**, and **WebAssembly** text.
+
+## Install (development preview)
+
+There is no published stable GitHub Release or Homebrew cask yet. On macOS, download
+an available `CrossKit-macos-universal-<commit>` ZIP and its checksum from a successful
+[main-branch GitHub Actions run](https://github.com/pyrlyn/cross-kit/actions/workflows/ci.yml?query=branch%3Amain).
+Actions artifacts require a signed-in GitHub account, expire, and are not notarized stable installers.
+Verify the checksum and follow [Enable in Xcode](#enable-in-xcode) after extracting the bundle.
+Alternatively [view the GitHub source](https://github.com/pyrlyn/cross-kit) and build it below.
+The terminal installer requires a published release and is not usable for installation yet.
+
+## Supported languages
 
 | Language | Server | File extensions (default) |
 |---|---|---|
@@ -75,8 +87,7 @@ App Store Connect notarization is not configured by this workflow.
 
 ### Stable releases
 
-Download the latest released universal ZIP and its SHA-256 checksum from
-[GitHub Releases](https://github.com/pyrlyn/cross-kit/releases/latest).
+No stable release is published yet. Once a stable release is published, its universal ZIP and SHA-256 checksum will be available from [GitHub Releases](https://github.com/pyrlyn/cross-kit/releases).
 
 Maintainers: run **Actions → Release → Run workflow** from `main`. Select `initial` once to publish
 the configured app version (currently 1.0.0), or choose `major`, `minor`, or `patch` to increment the
@@ -92,8 +103,7 @@ retrying; do not blindly bump again.
 
 ## Install and manage from the terminal
 
-The repository includes the `crosskit` CLI; no local Xcode build or elevated privileges are
-needed to install a published signed release. From a checked-out copy of this repository:
+The repository includes the `crosskit` CLI. Installation through it will work once a signed stable release is published; no local Xcode build or elevated privileges will then be needed. The following commands describe that future release-install path from a checked-out copy of this repository:
 
 ```sh
 ./scripts/crosskit install --enable --open

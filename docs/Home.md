@@ -13,6 +13,7 @@ This note is the map of the vault.
 
 ## Start here
 
+- [[Status]]: availability and current installation path.
 - [[Overview]]: what CrossKit is, what works today and what is planned.
 - [[GUIDE|User guide]]: installation, settings, every command, and per-language chapters.
 
